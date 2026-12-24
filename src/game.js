@@ -5,6 +5,10 @@ import { createAIController } from './ai.js';
 const ARENA_HALF_W = 8.5;
 const GRAVITY = -26;
 const JUMP_VEL = 11.6;
+const ROUND_DURATION = 140;
+const MAX_HP = 150;
+const ROUNDS_TO_WIN = 2;
+const MAX_ROUNDS = 3;
 
 const canvas = document.getElementById('game-canvas');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
@@ -12,16 +16,15 @@ renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.75));
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.15;
+renderer.toneMappingExposure = 1.16;
 
 const scene = new THREE.Scene();
 scene.background = new THREE.Color('#131b3a');
-scene.fog = new THREE.Fog('#1b1940', 22, 62);
+scene.fog = new THREE.Fog('#1b1940', 22, 64);
 
 const camera = new THREE.PerspectiveCamera(44, 16 / 9, 0.1, 120);
 camera.position.set(0, 3.6, 13.5);
 
-// Sky gradient dome
 function makeSkyDome() {
   const c = document.createElement('canvas');
   c.width = 4;
@@ -39,14 +42,13 @@ function makeSkyDome() {
   tex.colorSpace = THREE.SRGBColorSpace;
   scene.add(
     new THREE.Mesh(
-      new THREE.SphereGeometry(68, 20, 14),
+      new THREE.SphereGeometry(72, 20, 14),
       new THREE.MeshBasicMaterial({ map: tex, side: THREE.BackSide, fog: false })
     )
   );
 }
 makeSkyDome();
 
-// Soft radial ember sprite texture
 function makeEmberTexture() {
   const c = document.createElement('canvas');
   c.width = 64;
@@ -61,7 +63,6 @@ function makeEmberTexture() {
   return new THREE.CanvasTexture(c);
 }
 
-// Tiled tournament floor texture
 function makeStageTexture() {
   const c = document.createElement('canvas');
   c.width = 512;
@@ -85,7 +86,6 @@ function makeStageTexture() {
   return tex;
 }
 
-// Lighting
 scene.add(new THREE.HemisphereLight('#e0e7ff', '#1e293b', 1.25));
 const keyLight = new THREE.DirectionalLight('#fff7ed', 2.4);
 keyLight.position.set(6, 14, 10);
@@ -97,7 +97,6 @@ const rimLight = new THREE.DirectionalLight('#38bdf8', 1.2);
 rimLight.position.set(-9, 6, -8);
 scene.add(rimLight);
 
-// Stage
 const stage = new THREE.Mesh(
   new THREE.BoxGeometry(22, 1.2, 8.8),
   new THREE.MeshToonMaterial({ map: makeStageTexture() })
@@ -121,7 +120,6 @@ const frontTrim = new THREE.Mesh(
 frontTrim.position.set(0, 0.02, 4.4);
 scene.add(frontTrim);
 
-// Torii arches & backdrop silhouettes
 for (let i = -2; i <= 2; i++) {
   const pillar = new THREE.Mesh(
     new THREE.BoxGeometry(0.95, 6.8 + (2 - Math.abs(i)) * 0.5, 0.95),
@@ -137,7 +135,6 @@ const beamTop = new THREE.Mesh(
 beamTop.position.set(0, 7.1, -5.2);
 scene.add(beamTop);
 
-// Soft glowing embers
 const emberGeo = new THREE.BufferGeometry();
 const emberCount = 50;
 const emberPos = new Float32Array(emberCount * 3);
@@ -162,8 +159,12 @@ scene.add(embers);
 
 let selectedId = ROSTER[0].id;
 let selectedDiff = 'hard';
-let phase = 'select';
-let roundTimer = 99;
+let phase = 'select'; // 'select' | 'round_intro' | 'play' | 'pause' | 'end'
+let roundNumber = 1;
+let p1Wins = 0;
+let p2Wins = 0;
+let roundTimer = ROUND_DURATION;
+let roundTransitionLock = false;
 let hitStop = 0;
 let shakeMag = 0;
 let superFlash = 0;
@@ -222,7 +223,7 @@ function makeFighter(def, x, facing, isAI) {
 
   return {
     def, rig, x, y: 0, vx: 0, vy: 0, facing, isAI,
-    hp: 100, maxHp: 100, guard: 100, superMeter: 35,
+    hp: MAX_HP, maxHp: MAX_HP, guard: 100, superMeter: 35,
     state: 'idle', stateTime: 0, attackHit: false, cancelOpen: false, invuln: 0, ghostTimer: 0,
   };
 }
@@ -230,15 +231,38 @@ function makeFighter(def, x, facing, isAI) {
 let p1 = null;
 let p2 = null;
 
+function clearVfx() {
+  while (vfxList.length) scene.remove(vfxList.pop().mesh);
+  while (particles.length) scene.remove(particles.pop().mesh);
+  while (rings.length) scene.remove(rings.pop().mesh);
+  while (ghosts.length) scene.remove(ghosts.pop().mesh);
+}
+
 function clearFighters() {
   if (p1) scene.remove(p1.rig.root);
   if (p2) scene.remove(p2.rig.root);
   p1 = null;
   p2 = null;
-  while (vfxList.length) scene.remove(vfxList.pop().mesh);
-  while (particles.length) scene.remove(particles.pop().mesh);
-  while (rings.length) scene.remove(rings.pop().mesh);
-  while (ghosts.length) scene.remove(ghosts.pop().mesh);
+  clearVfx();
+}
+
+function resetFighterForRound(f, x, facing) {
+  f.x = x;
+  f.y = 0;
+  f.vx = 0;
+  f.vy = 0;
+  f.facing = facing;
+  f.hp = MAX_HP;
+  f.guard = 100;
+  f.superMeter = Math.max(25, f.superMeter);
+  f.state = 'idle';
+  f.stateTime = 0;
+  f.attackHit = false;
+  f.cancelOpen = false;
+  f.invuln = 0;
+  f.ghostTimer = 0;
+  f.rig.root.position.set(x, 0, 0);
+  f.rig.root.rotation.y = facing > 0 ? 0 : Math.PI;
 }
 
 function spawnUltimateVFX(attacker) {
@@ -257,11 +281,41 @@ function spawnUltimateVFX(attacker) {
   spawnShockRing(attacker.x + attacker.facing * 0.9, attacker.y + 1.3, attacker.def.aura, 4.2);
 }
 
+let bannerTimeout = null;
 function showCenter(text, duration = 0.9) {
   const el = document.getElementById('center-banner');
   el.textContent = text;
   el.classList.remove('hidden');
-  setTimeout(() => { if (el.textContent === text) el.classList.add('hidden'); }, duration * 1000);
+  if (bannerTimeout) clearTimeout(bannerTimeout);
+  bannerTimeout = setTimeout(() => {
+    if (el.textContent === text) el.classList.add('hidden');
+  }, duration * 1000);
+}
+
+function beginRound(num) {
+  roundNumber = num;
+  roundTimer = ROUND_DURATION;
+  roundTransitionLock = false;
+  hitStop = 0;
+  shakeMag = 0;
+  superFlash = 0;
+  comboCount = 0;
+  comboTimer = 0;
+  clearVfx();
+
+  resetFighterForRound(p1, -3.2, 1);
+  resetFighterForRound(p2, 3.2, -1);
+
+  document.getElementById('round-label').textContent = `ROUND ${roundNumber} (${p1Wins}-${p2Wins})`;
+  phase = 'round_intro';
+  showCenter(`ROUND ${roundNumber}`, 0.9);
+
+  setTimeout(() => {
+    if (phase === 'round_intro') {
+      phase = 'play';
+      showCenter('FIGHT!', 0.75);
+    }
+  }, 950);
 }
 
 function startMatch() {
@@ -274,10 +328,8 @@ function startMatch() {
   p2 = makeFighter(p2Def, 3.2, -1, true);
   ai = createAIController(selectedDiff);
 
-  roundTimer = 99;
-  comboCount = 0;
-  comboTimer = 0;
-  phase = 'play';
+  p1Wins = 0;
+  p2Wins = 0;
 
   document.getElementById('p1-name').textContent = p1.def.name.toUpperCase();
   document.getElementById('p2-name').textContent = p2.def.name.toUpperCase();
@@ -285,7 +337,8 @@ function startMatch() {
   document.getElementById('select-screen').classList.add('hidden');
   document.getElementById('end-screen').classList.add('hidden');
   document.getElementById('hud').classList.remove('hidden');
-  showCenter('FIGHT!', 0.85);
+
+  beginRound(1);
 }
 
 function triggerDash(f, dir) {
@@ -330,9 +383,9 @@ function resolveHit(att, def, damage, reach, kb, isGrab = false, isSuper = false
 
   const blocking = def.state === 'block' && !isGrab && def.guard > 0;
   if (blocking) {
-    const chip = damage * (isSuper ? 0.28 : 0.14);
+    const chip = damage * (isSuper ? 0.22 : 0.1);
     def.hp = Math.max(0, def.hp - chip);
-    def.guard = Math.max(0, def.guard - (isSuper ? 36 : 16));
+    def.guard = Math.max(0, def.guard - (isSuper ? 32 : 14));
     def.vx = att.facing * kb * 0.45;
     hitStop = 0.04;
     shakeMag = Math.max(shakeMag, 0.12);
@@ -351,8 +404,8 @@ function resolveHit(att, def, damage, reach, kb, isGrab = false, isSuper = false
   def.stateTime = 0;
   def.vx = att.facing * kb;
   def.vy = isSuper ? 6.8 : 2.5;
-  att.superMeter = Math.min(100, att.superMeter + (isSuper ? 0 : 14));
-  def.superMeter = Math.min(100, def.superMeter + 9);
+  att.superMeter = Math.min(100, att.superMeter + (isSuper ? 0 : 12));
+  def.superMeter = Math.min(100, def.superMeter + 8);
 
   hitStop = isSuper ? 0.1 : 0.055;
   shakeMag = Math.max(shakeMag, isSuper ? 0.45 : 0.2);
@@ -392,10 +445,10 @@ function updateFighter(f, other, dt, input) {
     const dur = f.state === 'punch' ? 0.28 : f.state === 'kick' ? 0.36 : f.state === 'grab' ? 0.38 : 0.62;
     const hitAt = f.state === 'punch' ? 0.09 : f.state === 'kick' ? 0.14 : f.state === 'grab' ? 0.16 : 0.22;
     if (!f.attackHit && f.stateTime >= hitAt) {
-      if (f.state === 'punch') resolveHit(f, other, 8, 2.05, 4.3);
-      if (f.state === 'kick') resolveHit(f, other, 12, 2.4, 6.4);
-      if (f.state === 'grab') resolveHit(f, other, 14, 1.9, 7.6, true);
-      if (f.state === 'super') resolveHit(f, other, 29, 6.4, 10.8, false, true);
+      if (f.state === 'punch') resolveHit(f, other, 8.5, 2.05, 4.3);
+      if (f.state === 'kick') resolveHit(f, other, 12.5, 2.4, 6.4);
+      if (f.state === 'grab') resolveHit(f, other, 14.5, 1.9, 7.6, true);
+      if (f.state === 'super') resolveHit(f, other, 30, 6.4, 10.8, false, true);
     }
     if (f.stateTime >= dur) {
       f.state = 'idle';
@@ -447,6 +500,7 @@ function updateHUD() {
   document.getElementById('p1-super').style.width = `${p1.superMeter}%`;
   document.getElementById('p2-super').style.width = `${p2.superMeter}%`;
   document.getElementById('round-timer').textContent = Math.max(0, Math.ceil(roundTimer));
+  document.getElementById('round-label').textContent = `ROUND ${roundNumber} (${p1Wins}-${p2Wins})`;
 
   const comboEl = document.getElementById('combo-banner');
   if (comboCount >= 2 && comboTimer > 0) {
@@ -462,6 +516,37 @@ function endMatch(title, subtitle) {
   document.getElementById('end-title').textContent = title;
   document.getElementById('end-subtitle').textContent = subtitle;
   document.getElementById('end-screen').classList.remove('hidden');
+}
+
+function finishRound() {
+  if (roundTransitionLock) return;
+  roundTransitionLock = true;
+
+  const p1WonRound = p1.hp >= p2.hp;
+  if (p1WonRound) p1Wins += 1;
+  else p2Wins += 1;
+
+  const winnerName = p1WonRound ? p1.def.name : p2.def.name;
+  updateHUD();
+
+  if (p1Wins >= ROUNDS_TO_WIN || p2Wins >= ROUNDS_TO_WIN || roundNumber >= MAX_ROUNDS) {
+    const matchWinner = p1Wins > p2Wins ? p1.def.name : p2.def.name;
+    const p1WonMatch = p1Wins > p2Wins;
+    showCenter('K.O.!', 1.0);
+    setTimeout(() => {
+      endMatch(
+        p1WonMatch ? 'VICTORY!' : 'DEFEAT',
+        `${matchWinner} wins the 3-round clash (${p1Wins}-${p2Wins})!`
+      );
+    }, 950);
+  } else {
+    showCenter(`${winnerName.toUpperCase()} TAKES ROUND ${roundNumber}`, 1.2);
+    setTimeout(() => {
+      if (phase === 'play' || phase === 'round_intro') {
+        beginRound(roundNumber + 1);
+      }
+    }, 1500);
+  }
 }
 
 function handleResize() {
@@ -493,7 +578,7 @@ window.addEventListener('keydown', (e) => {
   if (e.code === 'KeyL') triggerAction(p1, 'super');
   if (e.code === 'Escape') {
     phase = 'pause';
-    endMatch('PAUSED', 'Take a breather.');
+    endMatch('PAUSED', `Round ${roundNumber} · Score ${p1Wins}-${p2Wins}`);
   }
 });
 window.addEventListener('keyup', (e) => { keys[e.code] = false; });
@@ -551,7 +636,12 @@ document.querySelectorAll('.diff-btn').forEach((btn) => {
 
 document.getElementById('start-btn').onclick = startMatch;
 document.getElementById('rematch-btn').onclick = startMatch;
-document.getElementById('pause-btn').onclick = () => { if (phase === 'play') { phase = 'pause'; endMatch('PAUSED', 'Ready to jump back in?'); } };
+document.getElementById('pause-btn').onclick = () => {
+  if (phase === 'play') {
+    phase = 'pause';
+    endMatch('PAUSED', `Round ${roundNumber} · Score ${p1Wins}-${p2Wins}`);
+  }
+};
 document.getElementById('menu-btn').onclick = () => {
   phase = 'select';
   document.getElementById('end-screen').classList.add('hidden');
@@ -576,11 +666,11 @@ function animate(now) {
   }
   posAttr.needsUpdate = true;
 
-  if ((phase === 'play' || phase === 'end') && p1 && p2) {
+  if ((phase === 'play' || phase === 'round_intro' || phase === 'end') && p1 && p2) {
     if (hitStop > 0 && phase === 'play') {
       hitStop -= rawDt;
     } else {
-      if (phase === 'play') {
+      if (phase === 'play' && !roundTransitionLock) {
         roundTimer -= rawDt;
         if (comboTimer > 0) comboTimer -= rawDt;
         else comboCount = 0;
@@ -601,18 +691,17 @@ function animate(now) {
       animateRig(p1.rig, p1.state, elapsed, p1.stateTime, p1.vx, p1.vy, p1.y);
       animateRig(p2.rig, p2.state, elapsed, p2.stateTime, p2.vx, p2.vy, p2.y);
 
-      // Portrait-aware dynamic camera framing
       const midX = (p1.x + p2.x) * 0.5;
       const dist = Math.abs(p1.x - p2.x);
-      const portraitScale = Math.max(1, 1.4 / Math.max(0.42, camera.aspect));
+      const portraitScale = Math.max(1, 1.48 / Math.max(0.42, camera.aspect));
       const zoomBoost = superFlash > 0 ? -1.8 : 0;
-      const targetZ = Math.max(9.2, Math.min(26, (7.6 + dist * 0.72 + zoomBoost) * portraitScale));
+      const targetZ = Math.max(9.6, Math.min(28, (7.8 + dist * 0.72 + zoomBoost) * portraitScale));
       if (superFlash > 0) superFlash -= rawDt;
 
       camera.position.x += (midX - camera.position.x) * 0.08;
       camera.position.z += (targetZ - camera.position.z) * 0.08;
-      camera.position.y += ((3.4 + Math.max(p1.y, p2.y) * 0.25) - camera.position.y) * 0.08;
-      camera.lookAt(midX, 1.5, 0);
+      camera.position.y += ((3.35 + Math.max(p1.y, p2.y) * 0.22) - camera.position.y) * 0.08;
+      camera.lookAt(midX, 1.45, 0);
 
       if (shakeMag > 0.005) {
         camera.position.x += (Math.random() - 0.5) * shakeMag;
@@ -656,9 +745,8 @@ function animate(now) {
 
       updateHUD();
 
-      if (phase === 'play' && (p1.hp <= 0 || p2.hp <= 0 || roundTimer <= 0)) {
-        const p1Won = p1.hp > p2.hp;
-        endMatch(p1Won ? 'VICTORY!' : 'DEFEAT', `${p1Won ? p1.def.name : p2.def.name} wins the clash!`);
+      if (phase === 'play' && !roundTransitionLock && (p1.hp <= 0 || p2.hp <= 0 || roundTimer <= 0)) {
+        finishRound();
       }
     }
   }
