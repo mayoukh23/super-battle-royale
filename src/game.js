@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { ROSTER, buildCharacterRig, tryLoadExternalModel, animateRig } from './characters.js';
+import { attachGlbMixer, updateGlbMixer } from './glb-anim.js';
 import { createAIController } from './ai.js';
 
 const ARENA_HALF_W = 8.5;
@@ -93,12 +94,36 @@ function makeFighter(def, x, facing, isAI) {
   rig.root.position.set(x, 0, 0);
   rig.root.rotation.y = facing > 0 ? Math.PI * 0.5 : -Math.PI * 0.5;
   scene.add(rig.root);
-  tryLoadExternalModel(rig, def.id);
-  return {
-    def, rig, x, y: 0, vx: 0, vy: 0, facing, isAI,
-    hp: 100, maxHp: 100, guard: 100, superMeter: 35,
-    state: 'idle', stateTime: 0, attackHit: false, cancelOpen: false, invuln: 0,
+
+  const fighter = {
+    def,
+    rig,
+    x,
+    y: 0,
+    vx: 0,
+    vy: 0,
+    facing,
+    isAI,
+    hp: 100,
+    maxHp: 100,
+    guard: 100,
+    superMeter: 35,
+    state: 'idle',
+    stateTime: 0,
+    attackHit: false,
+    cancelOpen: false,
+    invuln: 0,
+    glbMixer: null,
+    glbActions: null,
+    glbFallbackClip: null,
+    glbCurrentAction: null,
   };
+
+  tryLoadExternalModel(rig, def, (gltf, model) => {
+    attachGlbMixer(fighter, gltf, model);
+  });
+
+  return fighter;
 }
 
 let p1 = null;
@@ -451,6 +476,9 @@ function animate(now) {
         updateFighter(p1, p2, rawDt, p1Input);
         updateFighter(p2, p1, rawDt, p2Input);
       }
+
+      updateGlbMixer(p1, rawDt);
+      updateGlbMixer(p2, rawDt);
 
       animateRig(p1.rig, p1.state, elapsed, p1.stateTime, p1.vx, p1.vy, p1.y);
       animateRig(p2.rig, p2.state, elapsed, p2.stateTime, p2.vx, p2.vy, p2.y);
