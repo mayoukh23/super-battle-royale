@@ -239,20 +239,19 @@ function spawnAfterimage(f) {
   ghosts.push({ mesh: ghost, life: 0.22, maxLife: 0.22 });
 }
 
-function setFighterFlash(f, active) {
+function setFighterFlash(f, active, tintHex = '#ffffff') {
   f.rig.bodyPivot.traverse((o) => {
-    if (o.isMesh && o.material && o.material.emissive && o.material.color) {
-      if (active) {
-        if (!o.userData.origEmissive) {
-          o.userData.origEmissive = o.material.emissive.getHex();
-          o.userData.origEmissiveInt = o.material.emissiveIntensity;
-        }
-        o.material.emissive.set('#ffffff');
-        o.material.emissiveIntensity = 0.65;
-      } else if (o.userData.origEmissive !== undefined) {
-        o.material.emissive.setHex(o.userData.origEmissive);
-        o.material.emissiveIntensity = o.userData.origEmissiveInt;
-      }
+    if (!o.isMesh || !o.material || !o.material.emissive) return;
+    if (o.userData.origEmissive === undefined) {
+      o.userData.origEmissive = o.material.emissive.getHex();
+      o.userData.origEmissiveInt = o.material.emissiveIntensity ?? 0;
+    }
+    if (active) {
+      o.material.emissive.set(tintHex);
+      o.material.emissiveIntensity = 0.28;
+    } else {
+      o.material.emissive.setHex(o.userData.origEmissive);
+      o.material.emissiveIntensity = o.userData.origEmissiveInt;
     }
   });
 }
@@ -483,8 +482,8 @@ function resolveHit(att, def, damage, reach, kb, isGrab = false, isSuper = false
   def.hp = Math.max(0, def.hp - damage * att.def.power);
   def.state = 'hitstun';
   def.stateTime = 0;
-  def.flashTimer = 0.11;
-  setFighterFlash(def, true);
+  def.flashTimer = 0.08;
+  setFighterFlash(def, true, att.def.aura);
   def.vx = att.facing * kb;
   def.vy = isSuper ? 6.8 : launchY;
   att.superMeter = Math.min(100, att.superMeter + (isSuper ? 0 : 12));
