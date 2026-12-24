@@ -1,6 +1,5 @@
 import * as THREE from 'three';
-import { ROSTER, buildCharacterRig, tryLoadExternalModel, animateRig } from './characters.js';
-import { attachGlbMixer, updateGlbMixer } from './glb-anim.js';
+import { ROSTER, buildCharacterRig, animateRig } from './characters.js';
 import { createAIController } from './ai.js';
 
 const ARENA_HALF_W = 8.5;
@@ -13,51 +12,105 @@ renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.75));
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.12;
+renderer.toneMappingExposure = 1.15;
 
 const scene = new THREE.Scene();
-scene.background = new THREE.Color('#0c1329');
-scene.fog = new THREE.Fog('#0c1329', 18, 44);
+scene.background = new THREE.Color('#0e1630');
+scene.fog = new THREE.Fog('#0e1630', 18, 48);
 
-const camera = new THREE.PerspectiveCamera(44, 16 / 9, 0.1, 80);
+const camera = new THREE.PerspectiveCamera(44, 16 / 9, 0.1, 90);
 camera.position.set(0, 3.5, 12.2);
 
-// Lighting + rim light
-scene.add(new THREE.HemisphereLight('#c7d2fe', '#0f172a', 1.1));
-const keyLight = new THREE.DirectionalLight('#fff7ed', 2.2);
+// Anime sunset/twilight sky gradient dome
+function makeSkyDome() {
+  const c = document.createElement('canvas');
+  c.width = 4;
+  c.height = 256;
+  const ctx = c.getContext('2d');
+  const g = ctx.createLinearGradient(0, 0, 0, 256);
+  g.addColorStop(0.0, '#0b1026');
+  g.addColorStop(0.42, '#1e2952');
+  g.addColorStop(0.72, '#4c1d5e');
+  g.addColorStop(1.0, '#b45309');
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, 4, 256);
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  const dome = new THREE.Mesh(
+    new THREE.SphereGeometry(55, 20, 14),
+    new THREE.MeshBasicMaterial({ map: tex, side: THREE.BackSide, fog: false })
+  );
+  scene.add(dome);
+}
+makeSkyDome();
+
+// Lighting
+scene.add(new THREE.HemisphereLight('#e0e7ff', '#1e293b', 1.2));
+const keyLight = new THREE.DirectionalLight('#fff7ed', 2.4);
 keyLight.position.set(6, 14, 10);
 keyLight.castShadow = true;
 keyLight.shadow.mapSize.set(1024, 1024);
 scene.add(keyLight);
 
-const rimLight = new THREE.DirectionalLight('#38bdf8', 0.9);
+const rimLight = new THREE.DirectionalLight('#38bdf8', 1.15);
 rimLight.position.set(-9, 6, -8);
 scene.add(rimLight);
 
-// Arena floor + pillars
-const floor = new THREE.Mesh(
-  new THREE.BoxGeometry(22, 1, 8),
-  new THREE.MeshStandardMaterial({ color: '#1e293b', roughness: 0.65, metalness: 0.22 })
+// Tournament stage platform
+const stage = new THREE.Mesh(
+  new THREE.BoxGeometry(22, 1.2, 8.6),
+  new THREE.MeshToonMaterial({ color: '#24304b' })
 );
-floor.position.y = -0.5;
-floor.receiveShadow = true;
-scene.add(floor);
+stage.position.y = -0.6;
+stage.receiveShadow = true;
+scene.add(stage);
 
-const trim = new THREE.Mesh(
-  new THREE.BoxGeometry(22.2, 0.16, 0.4),
-  new THREE.MeshStandardMaterial({ color: '#f59e0b', emissive: '#b45309', emissiveIntensity: 0.55 })
+const centerRing = new THREE.Mesh(
+  new THREE.RingGeometry(2.6, 2.95, 48),
+  new THREE.MeshBasicMaterial({ color: '#f59e0b', side: THREE.DoubleSide, transparent: true, opacity: 0.72 })
 );
-trim.position.set(0, 0.02, 4.0);
-scene.add(trim);
+centerRing.rotation.x = -Math.PI / 2;
+centerRing.position.y = 0.02;
+scene.add(centerRing);
 
-for (let i = -3; i <= 3; i++) {
+const frontTrim = new THREE.Mesh(
+  new THREE.BoxGeometry(22.2, 0.16, 0.35),
+  new THREE.MeshBasicMaterial({ color: '#f59e0b' })
+);
+frontTrim.position.set(0, 0.02, 4.3);
+scene.add(frontTrim);
+
+// Stylized torii-inspired background arches & pillars
+for (let i = -2; i <= 2; i++) {
   const pillar = new THREE.Mesh(
-    new THREE.BoxGeometry(1.1, 6.2 + Math.abs(i) * 0.65, 1.1),
-    new THREE.MeshStandardMaterial({ color: '#16213e', roughness: 0.8 })
+    new THREE.BoxGeometry(0.95, 6.8 + (2 - Math.abs(i)) * 0.5, 0.95),
+    new THREE.MeshToonMaterial({ color: i % 2 === 0 ? '#7f1d1d' : '#1e293b' })
   );
-  pillar.position.set(i * 3.4, 3.1, -4.6);
+  pillar.position.set(i * 4.4, 3.4, -5.2);
   scene.add(pillar);
 }
+const beamTop = new THREE.Mesh(
+  new THREE.BoxGeometry(20.5, 0.65, 1.2),
+  new THREE.MeshToonMaterial({ color: '#991b1b' })
+);
+beamTop.position.set(0, 7.1, -5.2);
+scene.add(beamTop);
+
+// Floating ambient embers
+const emberGeo = new THREE.BufferGeometry();
+const emberCount = 55;
+const emberPos = new Float32Array(emberCount * 3);
+for (let i = 0; i < emberCount; i++) {
+  emberPos[i * 3] = (Math.random() - 0.5) * 24;
+  emberPos[i * 3 + 1] = Math.random() * 8;
+  emberPos[i * 3 + 2] = (Math.random() - 0.5) * 10 - 2;
+}
+emberGeo.setAttribute('position', new THREE.BufferAttribute(emberPos, 3));
+const embers = new THREE.Points(
+  emberGeo,
+  new THREE.PointsMaterial({ color: '#fde68a', size: 0.14, transparent: true, opacity: 0.78 })
+);
+scene.add(embers);
 
 let selectedId = ROSTER[0].id;
 let selectedDiff = 'hard';
@@ -65,11 +118,15 @@ let phase = 'select';
 let roundTimer = 99;
 let hitStop = 0;
 let shakeMag = 0;
+let superFlash = 0;
 let comboCount = 0;
 let comboTimer = 0;
 let ai = createAIController(selectedDiff);
+
 const vfxList = [];
 const particles = [];
+const rings = [];
+const ghosts = [];
 
 const keys = {};
 const touch = { x: 0, y: 0, block: false };
@@ -85,8 +142,28 @@ function spawnBurst(x, y, color, count = 10, speed = 5.5) {
     const a = Math.random() * Math.PI * 2;
     const spd = speed * (0.4 + Math.random() * 0.8);
     scene.add(mesh);
-    particles.push({ mesh, vx: Math.cos(a) * spd, vy: Math.sin(a) * spd + 2, life: 0.35, maxLife: 0.35 });
+    particles.push({ mesh, vx: Math.cos(a) * spd, vy: Math.sin(a) * spd + 2, life: 0.36, maxLife: 0.36 });
   }
+}
+
+function spawnShockRing(x, y, color, maxScale = 2.8) {
+  const mesh = new THREE.Mesh(
+    new THREE.RingGeometry(0.25, 0.42, 24),
+    new THREE.MeshBasicMaterial({ color, side: THREE.DoubleSide, transparent: true, opacity: 0.95 })
+  );
+  mesh.position.set(x, y, 0.35);
+  scene.add(mesh);
+  rings.push({ mesh, life: 0.28, maxLife: 0.28, maxScale });
+}
+
+function spawnAfterimage(f) {
+  const ghost = new THREE.Mesh(
+    new THREE.CapsuleGeometry(0.32, 0.9, 6, 10),
+    new THREE.MeshBasicMaterial({ color: f.def.aura, transparent: true, opacity: 0.42 })
+  );
+  ghost.position.set(f.x, f.y + 1.05, 0);
+  scene.add(ghost);
+  ghosts.push({ mesh: ghost, life: 0.22, maxLife: 0.22 });
 }
 
 function makeFighter(def, x, facing, isAI) {
@@ -95,7 +172,7 @@ function makeFighter(def, x, facing, isAI) {
   rig.root.rotation.y = facing > 0 ? Math.PI * 0.5 : -Math.PI * 0.5;
   scene.add(rig.root);
 
-  const fighter = {
+  return {
     def,
     rig,
     x,
@@ -113,17 +190,8 @@ function makeFighter(def, x, facing, isAI) {
     attackHit: false,
     cancelOpen: false,
     invuln: 0,
-    glbMixer: null,
-    glbActions: null,
-    glbFallbackClip: null,
-    glbCurrentAction: null,
+    ghostTimer: 0,
   };
-
-  tryLoadExternalModel(rig, def, (gltf, model) => {
-    attachGlbMixer(fighter, gltf, model);
-  });
-
-  return fighter;
 }
 
 let p1 = null;
@@ -136,21 +204,24 @@ function clearFighters() {
   p2 = null;
   while (vfxList.length) scene.remove(vfxList.pop().mesh);
   while (particles.length) scene.remove(particles.pop().mesh);
+  while (rings.length) scene.remove(rings.pop().mesh);
+  while (ghosts.length) scene.remove(ghosts.pop().mesh);
 }
 
 function spawnUltimateVFX(attacker) {
   const isBeam = attacker.def.id === 'goku';
-  const geo = isBeam ? new THREE.CylinderGeometry(0.48, 0.58, 7.2, 16) : new THREE.SphereGeometry(0.95, 18, 18);
-  const mat = new THREE.MeshBasicMaterial({ color: attacker.def.aura, transparent: true, opacity: 0.92 });
+  const geo = isBeam ? new THREE.CylinderGeometry(0.48, 0.62, 7.6, 16) : new THREE.SphereGeometry(0.95, 18, 18);
+  const mat = new THREE.MeshBasicMaterial({ color: attacker.def.aura, transparent: true, opacity: 0.94 });
   const mesh = new THREE.Mesh(geo, mat);
   if (isBeam) {
     mesh.rotation.z = Math.PI / 2;
-    mesh.position.set(attacker.x + attacker.facing * 4.0, attacker.y + 1.25, 0);
+    mesh.position.set(attacker.x + attacker.facing * 4.2, attacker.y + 1.25, 0);
   } else {
     mesh.position.set(attacker.x + attacker.facing * 1.4, attacker.y + 1.25, 0);
   }
   scene.add(mesh);
-  vfxList.push({ mesh, vx: isBeam ? 0 : attacker.facing * 11.2, life: isBeam ? 0.45 : 0.65, maxLife: isBeam ? 0.45 : 0.65 });
+  vfxList.push({ mesh, vx: isBeam ? 0 : attacker.facing * 11.4, life: isBeam ? 0.48 : 0.65, maxLife: isBeam ? 0.48 : 0.65 });
+  spawnShockRing(attacker.x + attacker.facing * 0.9, attacker.y + 1.3, attacker.def.aura, 4.2);
 }
 
 function showCenter(text, duration = 0.9) {
@@ -191,6 +262,7 @@ function triggerDash(f, dir) {
   f.invuln = 0.22;
   f.vx = (dir || f.facing) * 14.5;
   spawnBurst(f.x, f.y + 0.5, f.def.aura, 7, 3.5);
+  spawnAfterimage(f);
 }
 
 function triggerAction(f, action) {
@@ -208,9 +280,10 @@ function triggerAction(f, action) {
   if (action === 'super') {
     f.superMeter = 0;
     f.invuln = 0.28;
+    superFlash = 0.35;
     spawnUltimateVFX(f);
     showCenter(f.def.ultName + '!', 0.65);
-    shakeMag = 0.38;
+    shakeMag = 0.4;
   }
 }
 
@@ -229,7 +302,8 @@ function resolveHit(att, def, damage, reach, kb, isGrab = false, isSuper = false
     def.guard = Math.max(0, def.guard - (isSuper ? 36 : 16));
     def.vx = att.facing * kb * 0.45;
     hitStop = 0.04;
-    shakeMag = Math.max(shakeMag, 0.1);
+    shakeMag = Math.max(shakeMag, 0.12);
+    spawnShockRing(def.x, def.y + 1.25, '#38bdf8', 2.0);
     spawnBurst(def.x, def.y + 1.2, '#38bdf8', 7, 4);
     if (def.guard <= 0) {
       def.state = 'hitstun';
@@ -249,7 +323,8 @@ function resolveHit(att, def, damage, reach, kb, isGrab = false, isSuper = false
 
   hitStop = isSuper ? 0.1 : 0.055;
   shakeMag = Math.max(shakeMag, isSuper ? 0.45 : 0.2);
-  spawnBurst(def.x, def.y + 1.25, att.def.aura, isSuper ? 20 : 11, isSuper ? 8 : 5.5);
+  spawnShockRing(def.x, def.y + 1.25, att.def.aura, isSuper ? 4.4 : 2.4);
+  spawnBurst(def.x, def.y + 1.25, att.def.aura, isSuper ? 22 : 12, isSuper ? 8.5 : 5.5);
 
   if (!att.isAI) {
     comboCount += 1;
@@ -272,6 +347,11 @@ function updateFighter(f, other, dt, input) {
   }
 
   if (f.state === 'dash') {
+    f.ghostTimer -= dt;
+    if (f.ghostTimer <= 0) {
+      f.ghostTimer = 0.05;
+      spawnAfterimage(f);
+    }
     if (f.stateTime > 0.18) f.state = 'idle';
   } else if (f.state === 'hitstun') {
     if (f.stateTime > 0.34) f.state = 'idle';
@@ -308,7 +388,7 @@ function updateFighter(f, other, dt, input) {
       if (input.jump && f.y === 0) {
         f.vy = JUMP_VEL;
         f.state = 'jump';
-        spawnBurst(f.x, 0.05, '#94a3b8', 6, 2.5);
+        spawnBurst(f.x, 0.05, '#cbd5e1', 6, 2.5);
       }
     }
     if (input.action) triggerAction(f, input.action);
@@ -455,6 +535,15 @@ function animate(now) {
   last = now;
   elapsed += rawDt;
 
+  // Drift ambient embers upward
+  const posAttr = embers.geometry.attributes.position;
+  for (let i = 0; i < emberCount; i++) {
+    let py = posAttr.getY(i) + rawDt * (0.4 + (i % 4) * 0.15);
+    if (py > 8.5) py = 0.2;
+    posAttr.setY(i, py);
+  }
+  posAttr.needsUpdate = true;
+
   if ((phase === 'play' || phase === 'end') && p1 && p2) {
     if (hitStop > 0 && phase === 'play') {
       hitStop -= rawDt;
@@ -477,15 +566,15 @@ function animate(now) {
         updateFighter(p2, p1, rawDt, p2Input);
       }
 
-      updateGlbMixer(p1, rawDt);
-      updateGlbMixer(p2, rawDt);
-
       animateRig(p1.rig, p1.state, elapsed, p1.stateTime, p1.vx, p1.vy, p1.y);
       animateRig(p2.rig, p2.state, elapsed, p2.stateTime, p2.vx, p2.vy, p2.y);
 
       const midX = (p1.x + p2.x) * 0.5;
       const dist = Math.abs(p1.x - p2.x);
-      const targetZ = Math.max(9.6, Math.min(15.2, 7.5 + dist * 0.72));
+      const zoomBoost = superFlash > 0 ? -1.8 : 0;
+      const targetZ = Math.max(8.4, Math.min(15.2, 7.6 + dist * 0.72 + zoomBoost));
+      if (superFlash > 0) superFlash -= rawDt;
+
       camera.position.x += (midX - camera.position.x) * 0.08;
       camera.position.z += (targetZ - camera.position.z) * 0.08;
       camera.position.y += ((3.3 + Math.max(p1.y, p2.y) * 0.25) - camera.position.y) * 0.08;
@@ -514,6 +603,22 @@ function animate(now) {
         pt.mesh.rotation.x += 9 * rawDt;
         pt.mesh.material.opacity = Math.max(0, pt.life / pt.maxLife);
         if (pt.life <= 0) { scene.remove(pt.mesh); particles.splice(i, 1); }
+      }
+
+      for (let i = rings.length - 1; i >= 0; i--) {
+        const r = rings[i];
+        r.life -= rawDt;
+        const p = 1 - r.life / r.maxLife;
+        r.mesh.scale.setScalar(0.5 + p * r.maxScale);
+        r.mesh.material.opacity = Math.max(0, 1 - p);
+        if (r.life <= 0) { scene.remove(r.mesh); rings.splice(i, 1); }
+      }
+
+      for (let i = ghosts.length - 1; i >= 0; i--) {
+        const g = ghosts[i];
+        g.life -= rawDt;
+        g.mesh.material.opacity = Math.max(0, (g.life / g.maxLife) * 0.42);
+        if (g.life <= 0) { scene.remove(g.mesh); ghosts.splice(i, 1); }
       }
 
       updateHUD();
