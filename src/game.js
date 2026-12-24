@@ -15,51 +15,92 @@ renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.15;
 
 const scene = new THREE.Scene();
-scene.background = new THREE.Color('#0e1630');
-scene.fog = new THREE.Fog('#0e1630', 18, 48);
+scene.background = new THREE.Color('#131b3a');
+scene.fog = new THREE.Fog('#1b1940', 22, 62);
 
-const camera = new THREE.PerspectiveCamera(44, 16 / 9, 0.1, 90);
-camera.position.set(0, 3.5, 12.2);
+const camera = new THREE.PerspectiveCamera(44, 16 / 9, 0.1, 120);
+camera.position.set(0, 3.6, 13.5);
 
-// Anime sunset/twilight sky gradient dome
+// Sky gradient dome
 function makeSkyDome() {
   const c = document.createElement('canvas');
   c.width = 4;
   c.height = 256;
   const ctx = c.getContext('2d');
   const g = ctx.createLinearGradient(0, 0, 0, 256);
-  g.addColorStop(0.0, '#0b1026');
-  g.addColorStop(0.42, '#1e2952');
-  g.addColorStop(0.72, '#4c1d5e');
-  g.addColorStop(1.0, '#b45309');
+  g.addColorStop(0.0, '#090e24');
+  g.addColorStop(0.4, '#1e2958');
+  g.addColorStop(0.7, '#581c6b');
+  g.addColorStop(0.88, '#c2410c');
+  g.addColorStop(1.0, '#f59e0b');
   ctx.fillStyle = g;
   ctx.fillRect(0, 0, 4, 256);
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
-  const dome = new THREE.Mesh(
-    new THREE.SphereGeometry(55, 20, 14),
-    new THREE.MeshBasicMaterial({ map: tex, side: THREE.BackSide, fog: false })
+  scene.add(
+    new THREE.Mesh(
+      new THREE.SphereGeometry(68, 20, 14),
+      new THREE.MeshBasicMaterial({ map: tex, side: THREE.BackSide, fog: false })
+    )
   );
-  scene.add(dome);
 }
 makeSkyDome();
 
+// Soft radial ember sprite texture
+function makeEmberTexture() {
+  const c = document.createElement('canvas');
+  c.width = 64;
+  c.height = 64;
+  const ctx = c.getContext('2d');
+  const g = ctx.createRadialGradient(32, 32, 2, 32, 32, 30);
+  g.addColorStop(0, 'rgba(254, 243, 199, 1)');
+  g.addColorStop(0.4, 'rgba(251, 191, 36, 0.7)');
+  g.addColorStop(1, 'rgba(251, 146, 60, 0)');
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, 64, 64);
+  return new THREE.CanvasTexture(c);
+}
+
+// Tiled tournament floor texture
+function makeStageTexture() {
+  const c = document.createElement('canvas');
+  c.width = 512;
+  c.height = 256;
+  const ctx = c.getContext('2d');
+  ctx.fillStyle = '#253252';
+  ctx.fillRect(0, 0, 512, 256);
+  ctx.strokeStyle = 'rgba(148, 163, 184, 0.25)';
+  ctx.lineWidth = 3;
+  for (let x = 0; x <= 512; x += 64) {
+    ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, 256); ctx.stroke();
+  }
+  for (let y = 0; y <= 256; y += 64) {
+    ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(512, y); ctx.stroke();
+  }
+  const tex = new THREE.CanvasTexture(c);
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.RepeatWrapping;
+  tex.repeat.set(3, 1.5);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
 // Lighting
-scene.add(new THREE.HemisphereLight('#e0e7ff', '#1e293b', 1.2));
+scene.add(new THREE.HemisphereLight('#e0e7ff', '#1e293b', 1.25));
 const keyLight = new THREE.DirectionalLight('#fff7ed', 2.4);
 keyLight.position.set(6, 14, 10);
 keyLight.castShadow = true;
 keyLight.shadow.mapSize.set(1024, 1024);
 scene.add(keyLight);
 
-const rimLight = new THREE.DirectionalLight('#38bdf8', 1.15);
+const rimLight = new THREE.DirectionalLight('#38bdf8', 1.2);
 rimLight.position.set(-9, 6, -8);
 scene.add(rimLight);
 
-// Tournament stage platform
+// Stage
 const stage = new THREE.Mesh(
-  new THREE.BoxGeometry(22, 1.2, 8.6),
-  new THREE.MeshToonMaterial({ color: '#24304b' })
+  new THREE.BoxGeometry(22, 1.2, 8.8),
+  new THREE.MeshToonMaterial({ map: makeStageTexture() })
 );
 stage.position.y = -0.6;
 stage.receiveShadow = true;
@@ -67,7 +108,7 @@ scene.add(stage);
 
 const centerRing = new THREE.Mesh(
   new THREE.RingGeometry(2.6, 2.95, 48),
-  new THREE.MeshBasicMaterial({ color: '#f59e0b', side: THREE.DoubleSide, transparent: true, opacity: 0.72 })
+  new THREE.MeshBasicMaterial({ color: '#f59e0b', side: THREE.DoubleSide, transparent: true, opacity: 0.78 })
 );
 centerRing.rotation.x = -Math.PI / 2;
 centerRing.position.y = 0.02;
@@ -77,10 +118,10 @@ const frontTrim = new THREE.Mesh(
   new THREE.BoxGeometry(22.2, 0.16, 0.35),
   new THREE.MeshBasicMaterial({ color: '#f59e0b' })
 );
-frontTrim.position.set(0, 0.02, 4.3);
+frontTrim.position.set(0, 0.02, 4.4);
 scene.add(frontTrim);
 
-// Stylized torii-inspired background arches & pillars
+// Torii arches & backdrop silhouettes
 for (let i = -2; i <= 2; i++) {
   const pillar = new THREE.Mesh(
     new THREE.BoxGeometry(0.95, 6.8 + (2 - Math.abs(i)) * 0.5, 0.95),
@@ -90,15 +131,15 @@ for (let i = -2; i <= 2; i++) {
   scene.add(pillar);
 }
 const beamTop = new THREE.Mesh(
-  new THREE.BoxGeometry(20.5, 0.65, 1.2),
+  new THREE.BoxGeometry(21, 0.65, 1.2),
   new THREE.MeshToonMaterial({ color: '#991b1b' })
 );
 beamTop.position.set(0, 7.1, -5.2);
 scene.add(beamTop);
 
-// Floating ambient embers
+// Soft glowing embers
 const emberGeo = new THREE.BufferGeometry();
-const emberCount = 55;
+const emberCount = 50;
 const emberPos = new Float32Array(emberCount * 3);
 for (let i = 0; i < emberCount; i++) {
   emberPos[i * 3] = (Math.random() - 0.5) * 24;
@@ -108,7 +149,14 @@ for (let i = 0; i < emberCount; i++) {
 emberGeo.setAttribute('position', new THREE.BufferAttribute(emberPos, 3));
 const embers = new THREE.Points(
   emberGeo,
-  new THREE.PointsMaterial({ color: '#fde68a', size: 0.14, transparent: true, opacity: 0.78 })
+  new THREE.PointsMaterial({
+    map: makeEmberTexture(),
+    size: 0.48,
+    transparent: true,
+    opacity: 0.85,
+    depthWrite: false,
+    blending: THREE.AdditiveBlending,
+  })
 );
 scene.add(embers);
 
@@ -134,7 +182,7 @@ let lastTapTime = 0;
 let lastTapDir = 0;
 
 function spawnBurst(x, y, color, count = 10, speed = 5.5) {
-  const geo = new THREE.BoxGeometry(0.16, 0.16, 0.16);
+  const geo = new THREE.SphereGeometry(0.11, 8, 8);
   for (let i = 0; i < count; i++) {
     const mat = new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 1 });
     const mesh = new THREE.Mesh(geo, mat);
@@ -169,28 +217,13 @@ function spawnAfterimage(f) {
 function makeFighter(def, x, facing, isAI) {
   const rig = buildCharacterRig(def);
   rig.root.position.set(x, 0, 0);
-  rig.root.rotation.y = facing > 0 ? Math.PI * 0.5 : -Math.PI * 0.5;
+  rig.root.rotation.y = facing > 0 ? 0 : Math.PI;
   scene.add(rig.root);
 
   return {
-    def,
-    rig,
-    x,
-    y: 0,
-    vx: 0,
-    vy: 0,
-    facing,
-    isAI,
-    hp: 100,
-    maxHp: 100,
-    guard: 100,
-    superMeter: 35,
-    state: 'idle',
-    stateTime: 0,
-    attackHit: false,
-    cancelOpen: false,
-    invuln: 0,
-    ghostTimer: 0,
+    def, rig, x, y: 0, vx: 0, vy: 0, facing, isAI,
+    hp: 100, maxHp: 100, guard: 100, superMeter: 35,
+    state: 'idle', stateTime: 0, attackHit: false, cancelOpen: false, invuln: 0, ghostTimer: 0,
   };
 }
 
@@ -402,7 +435,7 @@ function updateFighter(f, other, dt, input) {
   f.vx *= Math.pow(0.08, dt);
 
   f.rig.root.position.set(f.x, f.y, 0);
-  f.rig.root.rotation.y = f.facing > 0 ? Math.PI * 0.5 : -Math.PI * 0.5;
+  f.rig.root.rotation.y = f.facing > 0 ? 0 : Math.PI;
 }
 
 function updateHUD() {
@@ -535,7 +568,6 @@ function animate(now) {
   last = now;
   elapsed += rawDt;
 
-  // Drift ambient embers upward
   const posAttr = embers.geometry.attributes.position;
   for (let i = 0; i < emberCount; i++) {
     let py = posAttr.getY(i) + rawDt * (0.4 + (i % 4) * 0.15);
@@ -569,16 +601,18 @@ function animate(now) {
       animateRig(p1.rig, p1.state, elapsed, p1.stateTime, p1.vx, p1.vy, p1.y);
       animateRig(p2.rig, p2.state, elapsed, p2.stateTime, p2.vx, p2.vy, p2.y);
 
+      // Portrait-aware dynamic camera framing
       const midX = (p1.x + p2.x) * 0.5;
       const dist = Math.abs(p1.x - p2.x);
+      const portraitScale = Math.max(1, 1.4 / Math.max(0.42, camera.aspect));
       const zoomBoost = superFlash > 0 ? -1.8 : 0;
-      const targetZ = Math.max(8.4, Math.min(15.2, 7.6 + dist * 0.72 + zoomBoost));
+      const targetZ = Math.max(9.2, Math.min(26, (7.6 + dist * 0.72 + zoomBoost) * portraitScale));
       if (superFlash > 0) superFlash -= rawDt;
 
       camera.position.x += (midX - camera.position.x) * 0.08;
       camera.position.z += (targetZ - camera.position.z) * 0.08;
-      camera.position.y += ((3.3 + Math.max(p1.y, p2.y) * 0.25) - camera.position.y) * 0.08;
-      camera.lookAt(midX, 1.4, 0);
+      camera.position.y += ((3.4 + Math.max(p1.y, p2.y) * 0.25) - camera.position.y) * 0.08;
+      camera.lookAt(midX, 1.5, 0);
 
       if (shakeMag > 0.005) {
         camera.position.x += (Math.random() - 0.5) * shakeMag;
@@ -600,7 +634,6 @@ function animate(now) {
         pt.vy += GRAVITY * 0.45 * rawDt;
         pt.mesh.position.x += pt.vx * rawDt;
         pt.mesh.position.y += pt.vy * rawDt;
-        pt.mesh.rotation.x += 9 * rawDt;
         pt.mesh.material.opacity = Math.max(0, pt.life / pt.maxLife);
         if (pt.life <= 0) { scene.remove(pt.mesh); particles.splice(i, 1); }
       }
