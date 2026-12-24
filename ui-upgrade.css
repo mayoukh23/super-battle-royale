@@ -1,0 +1,160 @@
+/* Screen-control UI extension. Kept separate so the original style.css stays untouched. */
+#display-controls {
+  position: fixed;
+  top: max(10px, env(safe-area-inset-top));
+  right: max(10px, env(safe-area-inset-right));
+  z-index: 60;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  pointer-events: none;
+}
+
+.display-control-btn {
+  min-height: 36px;
+  padding: 0 12px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  border: 1px solid rgba(255, 255, 255, 0.32);
+  border-radius: 999px;
+  color: #f8fafc;
+  background: linear-gradient(135deg, rgba(30, 41, 70, 0.96), rgba(12, 16, 30, 0.96));
+  box-shadow: 0 5px 18px rgba(0, 0, 0, 0.32), inset 0 1px 0 rgba(255,255,255,0.12);
+  font: 800 0.66rem/1 system-ui, sans-serif;
+  letter-spacing: 0.055em;
+  white-space: nowrap;
+  cursor: pointer;
+  pointer-events: auto;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.display-control-btn:active {
+  transform: scale(0.96);
+  background: linear-gradient(135deg, rgba(59, 75, 120, 0.98), rgba(20, 28, 52, 0.98));
+}
+
+.display-control-btn:focus-visible {
+  outline: 2px solid #facc15;
+  outline-offset: 3px;
+}
+
+.display-control-icon {
+  font-size: 1.05rem;
+  line-height: 1;
+}
+
+.orientation-control[data-mode="landscape"] {
+  border-color: rgba(56, 189, 248, 0.8);
+  background: linear-gradient(135deg, rgba(3, 105, 161, 0.96), rgba(30, 41, 70, 0.96));
+}
+
+#display-toast {
+  position: fixed;
+  z-index: 61;
+  top: calc(max(10px, env(safe-area-inset-top)) + 46px);
+  right: max(10px, env(safe-area-inset-right));
+  max-width: min(300px, calc(100vw - 20px));
+  padding: 9px 12px;
+  border: 1px solid rgba(255,255,255,0.18);
+  border-radius: 10px;
+  color: #f8fafc;
+  background: rgba(8, 11, 24, 0.94);
+  box-shadow: 0 8px 24px rgba(0,0,0,0.35);
+  font: 600 0.76rem/1.35 system-ui, sans-serif;
+  opacity: 0;
+  transform: translateY(-5px);
+  transition: opacity 160ms ease, transform 160ms ease;
+  pointer-events: none;
+}
+
+#display-toast.show {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+/* Leave room for the floating controls above the in-match health bars. */
+#hud:not(.hidden) .hud-top {
+  padding-top: max(54px, calc(env(safe-area-inset-top) + 48px));
+}
+
+/* Keep the existing pause control below the relocated HUD row. */
+#hud:not(.hidden) #pause-btn {
+  margin-top: 114px;
+}
+
+/* Compact layout for phone landscape. Existing game controls remain in place. */
+@media (orientation: landscape) and (max-height: 560px) {
+  #display-controls {
+    top: max(6px, env(safe-area-inset-top));
+    right: max(7px, env(safe-area-inset-right));
+    gap: 5px;
+  }
+
+  .display-control-btn {
+    min-height: 30px;
+    padding: 0 9px;
+    font-size: 0.6rem;
+  }
+
+  #display-toast {
+    top: calc(max(6px, env(safe-area-inset-top)) + 38px);
+  }
+
+  #hud:not(.hidden) .hud-top {
+    padding: max(42px, calc(env(safe-area-inset-top) + 36px)) 12px 8px;
+    gap: 7px;
+  }
+
+  #joystick-zone {
+    width: 104px;
+    height: 104px;
+  }
+
+  #joystick-base {
+    width: 88px;
+    height: 88px;
+  }
+
+  #joystick-stick {
+    width: 40px;
+    height: 40px;
+  }
+
+  #action-pad {
+    grid-template-columns: repeat(3, 48px);
+    gap: 6px;
+  }
+
+  .act-btn {
+    width: 48px;
+    height: 48px;
+    font-size: 0.62rem;
+  }
+
+  #touch-controls {
+    bottom: max(6px, env(safe-area-inset-bottom));
+    padding-left: 12px;
+    padding-right: 12px;
+  }
+
+  #hud:not(.hidden) #pause-btn {
+    margin-top: 102px;
+  }
+}
+
+/* Very narrow portrait phones: keep the two display buttons compact. */
+@media (orientation: portrait) and (max-width: 420px) {
+  .display-control-btn {
+    min-height: 33px;
+    padding: 0 9px;
+    font-size: 0.59rem;
+  }
+
+  #display-controls {
+    gap: 5px;
+  }
+}
