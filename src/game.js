@@ -159,7 +159,7 @@ scene.add(embers);
 
 let selectedId = ROSTER[0].id;
 let selectedDiff = 'hard';
-let phase = 'select'; // 'select' | 'round_intro' | 'play' | 'pause' | 'end'
+let phase = 'select';
 let roundNumber = 1;
 let p1Wins = 0;
 let p2Wins = 0;
@@ -266,8 +266,9 @@ function resetFighterForRound(f, x, facing) {
 }
 
 function spawnUltimateVFX(attacker) {
-  const isBeam = attacker.def.id === 'goku';
-  const geo = isBeam ? new THREE.CylinderGeometry(0.48, 0.62, 7.6, 16) : new THREE.SphereGeometry(0.95, 18, 18);
+  const isBeam = ['goku', 'vegeta', 'piccolo'].includes(attacker.def.id);
+  const radius = attacker.def.id === 'piccolo' ? 0.24 : 0.48;
+  const geo = isBeam ? new THREE.CylinderGeometry(radius, radius * 1.25, 7.6, 16) : new THREE.SphereGeometry(0.95, 18, 18);
   const mat = new THREE.MeshBasicMaterial({ color: attacker.def.aura, transparent: true, opacity: 0.94 });
   const mesh = new THREE.Mesh(geo, mat);
   if (isBeam) {
