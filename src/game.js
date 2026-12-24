@@ -1,37 +1,42 @@
 import * as THREE from 'three';
-import { ROSTER, buildCharacterRig, animateRig } from './characters.js';
+import { ROSTER, buildCharacterRig, tryLoadExternalModel, animateRig } from './characters.js';
 import { createAIController } from './ai.js';
 
 const ARENA_HALF_W = 8.5;
 const GRAVITY = -26;
-const JUMP_VEL = 11.4;
+const JUMP_VEL = 11.6;
 
 const canvas = document.getElementById('game-canvas');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
 renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.75));
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.12;
 
 const scene = new THREE.Scene();
-scene.background = new THREE.Color('#10172d');
-scene.fog = new THREE.Fog('#10172d', 16, 42);
+scene.background = new THREE.Color('#0c1329');
+scene.fog = new THREE.Fog('#0c1329', 18, 44);
 
-const camera = new THREE.PerspectiveCamera(45, 16 / 9, 0.1, 80);
-camera.position.set(0, 3.6, 12.2);
+const camera = new THREE.PerspectiveCamera(44, 16 / 9, 0.1, 80);
+camera.position.set(0, 3.5, 12.2);
 
-// Lighting
-const hemi = new THREE.HemisphereLight('#c7d2fe', '#1e293b', 1.15);
-scene.add(hemi);
-const keyLight = new THREE.DirectionalLight('#fff7ed', 2.0);
+// Lighting + rim light
+scene.add(new THREE.HemisphereLight('#c7d2fe', '#0f172a', 1.1));
+const keyLight = new THREE.DirectionalLight('#fff7ed', 2.2);
 keyLight.position.set(6, 14, 10);
 keyLight.castShadow = true;
 keyLight.shadow.mapSize.set(1024, 1024);
 scene.add(keyLight);
 
-// Arena floor + backdrop pillars
+const rimLight = new THREE.DirectionalLight('#38bdf8', 0.9);
+rimLight.position.set(-9, 6, -8);
+scene.add(rimLight);
+
+// Arena floor + pillars
 const floor = new THREE.Mesh(
   new THREE.BoxGeometry(22, 1, 8),
-  new THREE.MeshStandardMaterial({ color: '#1e293b', roughness: 0.72, metalness: 0.15 })
+  new THREE.MeshStandardMaterial({ color: '#1e293b', roughness: 0.65, metalness: 0.22 })
 );
 floor.position.y = -0.5;
 floor.receiveShadow = true;
@@ -39,21 +44,20 @@ scene.add(floor);
 
 const trim = new THREE.Mesh(
   new THREE.BoxGeometry(22.2, 0.16, 0.4),
-  new THREE.MeshStandardMaterial({ color: '#f59e0b', emissive: '#b45309', emissiveIntensity: 0.4 })
+  new THREE.MeshStandardMaterial({ color: '#f59e0b', emissive: '#b45309', emissiveIntensity: 0.55 })
 );
 trim.position.set(0, 0.02, 4.0);
 scene.add(trim);
 
 for (let i = -3; i <= 3; i++) {
   const pillar = new THREE.Mesh(
-    new THREE.BoxGeometry(1.1, 6 + Math.abs(i) * 0.6, 1.1),
-    new THREE.MeshStandardMaterial({ color: '#16213e', roughness: 0.85 })
+    new THREE.BoxGeometry(1.1, 6.2 + Math.abs(i) * 0.65, 1.1),
+    new THREE.MeshStandardMaterial({ color: '#16213e', roughness: 0.8 })
   );
-  pillar.position.set(i * 3.4, 3, -4.6);
+  pillar.position.set(i * 3.4, 3.1, -4.6);
   scene.add(pillar);
 }
 
-// Game State
 let selectedId = ROSTER[0].id;
 let selectedDiff = 'hard';
 let phase = 'select';
@@ -64,33 +68,36 @@ let comboCount = 0;
 let comboTimer = 0;
 let ai = createAIController(selectedDiff);
 const vfxList = [];
+const particles = [];
 
 const keys = {};
 const touch = { x: 0, y: 0, block: false };
+let lastTapTime = 0;
+let lastTapDir = 0;
+
+function spawnBurst(x, y, color, count = 10, speed = 5.5) {
+  const geo = new THREE.BoxGeometry(0.16, 0.16, 0.16);
+  for (let i = 0; i < count; i++) {
+    const mat = new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 1 });
+    const mesh = new THREE.Mesh(geo, mat);
+    mesh.position.set(x, y, (Math.random() - 0.5) * 0.6);
+    const a = Math.random() * Math.PI * 2;
+    const spd = speed * (0.4 + Math.random() * 0.8);
+    scene.add(mesh);
+    particles.push({ mesh, vx: Math.cos(a) * spd, vy: Math.sin(a) * spd + 2, life: 0.35, maxLife: 0.35 });
+  }
+}
 
 function makeFighter(def, x, facing, isAI) {
   const rig = buildCharacterRig(def);
   rig.root.position.set(x, 0, 0);
   rig.root.rotation.y = facing > 0 ? Math.PI * 0.5 : -Math.PI * 0.5;
   scene.add(rig.root);
+  tryLoadExternalModel(rig, def.id);
   return {
-    def,
-    rig,
-    x,
-    y: 0,
-    vx: 0,
-    vy: 0,
-    facing,
-    isAI,
-    hp: 100,
-    maxHp: 100,
-    guard: 100,
-    superMeter: 35,
-    state: 'idle',
-    stateTime: 0,
-    attackHit: false,
-    cancelOpen: false,
-    invuln: 0,
+    def, rig, x, y: 0, vx: 0, vy: 0, facing, isAI,
+    hp: 100, maxHp: 100, guard: 100, superMeter: 35,
+    state: 'idle', stateTime: 0, attackHit: false, cancelOpen: false, invuln: 0,
   };
 }
 
@@ -103,35 +110,29 @@ function clearFighters() {
   p1 = null;
   p2 = null;
   while (vfxList.length) scene.remove(vfxList.pop().mesh);
+  while (particles.length) scene.remove(particles.pop().mesh);
 }
 
 function spawnUltimateVFX(attacker) {
   const isBeam = attacker.def.id === 'goku';
-  const geo = isBeam ? new THREE.CylinderGeometry(0.45, 0.55, 6.8, 14) : new THREE.SphereGeometry(isBeam ? 0.6 : 0.95, 16, 16);
-  const mat = new THREE.MeshBasicMaterial({ color: attacker.def.aura, transparent: true, opacity: 0.9 });
+  const geo = isBeam ? new THREE.CylinderGeometry(0.48, 0.58, 7.2, 16) : new THREE.SphereGeometry(0.95, 18, 18);
+  const mat = new THREE.MeshBasicMaterial({ color: attacker.def.aura, transparent: true, opacity: 0.92 });
   const mesh = new THREE.Mesh(geo, mat);
   if (isBeam) {
     mesh.rotation.z = Math.PI / 2;
-    mesh.position.set(attacker.x + attacker.facing * 3.8, attacker.y + 1.25, 0);
+    mesh.position.set(attacker.x + attacker.facing * 4.0, attacker.y + 1.25, 0);
   } else {
     mesh.position.set(attacker.x + attacker.facing * 1.4, attacker.y + 1.25, 0);
   }
   scene.add(mesh);
-  vfxList.push({
-    mesh,
-    vx: isBeam ? 0 : attacker.facing * 10.5,
-    life: isBeam ? 0.45 : 0.65,
-    maxLife: isBeam ? 0.45 : 0.65,
-  });
+  vfxList.push({ mesh, vx: isBeam ? 0 : attacker.facing * 11.2, life: isBeam ? 0.45 : 0.65, maxLife: isBeam ? 0.45 : 0.65 });
 }
 
 function showCenter(text, duration = 0.9) {
   const el = document.getElementById('center-banner');
   el.textContent = text;
   el.classList.remove('hidden');
-  setTimeout(() => {
-    if (el.textContent === text) el.classList.add('hidden');
-  }, duration * 1000);
+  setTimeout(() => { if (el.textContent === text) el.classList.add('hidden'); }, duration * 1000);
 }
 
 function startMatch() {
@@ -158,8 +159,17 @@ function startMatch() {
   showCenter('FIGHT!', 0.85);
 }
 
+function triggerDash(f, dir) {
+  if (!['idle', 'walk', 'run', 'crouch'].includes(f.state) || f.y > 0) return;
+  f.state = 'dash';
+  f.stateTime = 0;
+  f.invuln = 0.22;
+  f.vx = (dir || f.facing) * 14.5;
+  spawnBurst(f.x, f.y + 0.5, f.def.aura, 7, 3.5);
+}
+
 function triggerAction(f, action) {
-  const canNormal = ['idle', 'move', 'jump', 'crouch'].includes(f.state);
+  const canNormal = ['idle', 'walk', 'run', 'jump', 'fall', 'crouch', 'dash'].includes(f.state);
   const canCancel = f.cancelOpen && ((f.state === 'punch' && (action === 'kick' || action === 'super')) || (f.state === 'kick' && action === 'super'));
   if (!canNormal && !canCancel) return;
   if (action === 'super' && f.superMeter < 100) return;
@@ -168,14 +178,14 @@ function triggerAction(f, action) {
   f.stateTime = 0;
   f.attackHit = false;
   f.cancelOpen = false;
-  f.vx = f.facing * (action === 'kick' ? 2.4 : action === 'punch' ? 1.8 : action === 'super' ? 0.6 : 2.8);
+  f.vx = f.facing * (action === 'kick' ? 2.6 : action === 'punch' ? 1.9 : action === 'super' ? 0.6 : 3.0);
 
   if (action === 'super') {
     f.superMeter = 0;
-    f.invuln = 0.25;
+    f.invuln = 0.28;
     spawnUltimateVFX(f);
     showCenter(f.def.ultName + '!', 0.65);
-    shakeMag = 0.36;
+    shakeMag = 0.38;
   }
 }
 
@@ -195,6 +205,7 @@ function resolveHit(att, def, damage, reach, kb, isGrab = false, isSuper = false
     def.vx = att.facing * kb * 0.45;
     hitStop = 0.04;
     shakeMag = Math.max(shakeMag, 0.1);
+    spawnBurst(def.x, def.y + 1.2, '#38bdf8', 7, 4);
     if (def.guard <= 0) {
       def.state = 'hitstun';
       def.stateTime = 0;
@@ -207,12 +218,13 @@ function resolveHit(att, def, damage, reach, kb, isGrab = false, isSuper = false
   def.state = 'hitstun';
   def.stateTime = 0;
   def.vx = att.facing * kb;
-  def.vy = isSuper ? 6.5 : 2.4;
+  def.vy = isSuper ? 6.8 : 2.5;
   att.superMeter = Math.min(100, att.superMeter + (isSuper ? 0 : 14));
   def.superMeter = Math.min(100, def.superMeter + 9);
 
-  hitStop = isSuper ? 0.095 : 0.05;
-  shakeMag = Math.max(shakeMag, isSuper ? 0.42 : 0.18);
+  hitStop = isSuper ? 0.1 : 0.055;
+  shakeMag = Math.max(shakeMag, isSuper ? 0.45 : 0.2);
+  spawnBurst(def.x, def.y + 1.25, att.def.aura, isSuper ? 20 : 11, isSuper ? 8 : 5.5);
 
   if (!att.isAI) {
     comboCount += 1;
@@ -224,55 +236,63 @@ function updateFighter(f, other, dt, input) {
   f.stateTime += dt;
   if (f.invuln > 0) f.invuln -= dt;
 
-  // Always face opponent when grounded and idle/moving
-  if (f.y === 0 && ['idle', 'move', 'block'].includes(f.state)) {
+  if (f.hp <= 0) {
+    f.state = 'ko';
+    f.vx *= 0.85;
+  } else if (phase === 'end' && other.hp <= 0) {
+    f.state = 'victory';
+    f.vx = 0;
+  } else if (f.y === 0 && ['idle', 'walk', 'run', 'block'].includes(f.state)) {
     f.facing = other.x >= f.x ? 1 : -1;
   }
 
-  if (f.state === 'hitstun') {
+  if (f.state === 'dash') {
+    if (f.stateTime > 0.18) f.state = 'idle';
+  } else if (f.state === 'hitstun') {
     if (f.stateTime > 0.34) f.state = 'idle';
   } else if (['punch', 'kick', 'grab', 'super'].includes(f.state)) {
     const dur = f.state === 'punch' ? 0.28 : f.state === 'kick' ? 0.36 : f.state === 'grab' ? 0.38 : 0.62;
     const hitAt = f.state === 'punch' ? 0.09 : f.state === 'kick' ? 0.14 : f.state === 'grab' ? 0.16 : 0.22;
     if (!f.attackHit && f.stateTime >= hitAt) {
-      if (f.state === 'punch') resolveHit(f, other, 8, 2.0, 4.2);
-      if (f.state === 'kick') resolveHit(f, other, 12, 2.35, 6.2);
-      if (f.state === 'grab') resolveHit(f, other, 14, 1.85, 7.5, true);
-      if (f.state === 'super') resolveHit(f, other, 28, 6.2, 10.5, false, true);
+      if (f.state === 'punch') resolveHit(f, other, 8, 2.05, 4.3);
+      if (f.state === 'kick') resolveHit(f, other, 12, 2.4, 6.4);
+      if (f.state === 'grab') resolveHit(f, other, 14, 1.9, 7.6, true);
+      if (f.state === 'super') resolveHit(f, other, 29, 6.4, 10.8, false, true);
     }
     if (f.stateTime >= dur) {
       f.state = 'idle';
       f.cancelOpen = false;
     }
-  } else {
+  } else if (f.state !== 'ko' && f.state !== 'victory') {
     if (input.block && f.y === 0 && f.guard > 0) {
       f.state = 'block';
       f.vx *= 0.72;
     } else {
-      f.guard = Math.min(100, f.guard + 20 * dt);
+      f.guard = Math.min(100, f.guard + 21 * dt);
       if (input.crouch && f.y === 0) {
         f.state = 'crouch';
         f.vx *= 0.75;
+      } else if (f.y > 0) {
+        f.vx = input.move * f.def.speed * 0.85;
+        f.state = f.vy > 0 ? 'jump' : 'fall';
       } else {
         f.vx = input.move * f.def.speed;
-        f.state = Math.abs(input.move) > 0.1 ? 'move' : 'idle';
+        const mag = Math.abs(input.move);
+        f.state = mag > 0.75 ? 'run' : mag > 0.12 ? 'walk' : 'idle';
       }
       if (input.jump && f.y === 0) {
         f.vy = JUMP_VEL;
         f.state = 'jump';
+        spawnBurst(f.x, 0.05, '#94a3b8', 6, 2.5);
       }
     }
     if (input.action) triggerAction(f, input.action);
   }
 
-  // Physics
   f.vy += GRAVITY * dt;
   f.x += f.vx * dt;
   f.y += f.vy * dt;
-  if (f.y < 0) {
-    f.y = 0;
-    f.vy = 0;
-  }
+  if (f.y < 0) { f.y = 0; f.vy = 0; }
   f.x = Math.max(-ARENA_HALF_W, Math.min(ARENA_HALF_W, f.x));
   f.vx *= Math.pow(0.08, dt);
 
@@ -316,10 +336,19 @@ function handleResize() {
 window.addEventListener('resize', handleResize);
 handleResize();
 
-// Keyboard input
 window.addEventListener('keydown', (e) => {
+  const firstPress = !keys[e.code];
   keys[e.code] = true;
   if (phase !== 'play' || !p1) return;
+
+  if (firstPress && (e.code === 'KeyD' || e.code === 'ArrowRight' || e.code === 'KeyA' || e.code === 'ArrowLeft')) {
+    const dir = e.code === 'KeyD' || e.code === 'ArrowRight' ? 1 : -1;
+    const now = performance.now();
+    if (lastTapDir === dir && now - lastTapTime < 240) triggerDash(p1, dir);
+    lastTapDir = dir;
+    lastTapTime = now;
+  }
+  if (e.code === 'ShiftLeft' || e.code === 'ShiftRight') triggerDash(p1, p1.facing);
   if (e.code === 'KeyJ') triggerAction(p1, 'punch');
   if (e.code === 'KeyK') triggerAction(p1, 'kick');
   if (e.code === 'KeyI') triggerAction(p1, 'grab');
@@ -331,11 +360,9 @@ window.addEventListener('keydown', (e) => {
 });
 window.addEventListener('keyup', (e) => { keys[e.code] = false; });
 
-// Mobile joystick & buttons
 const joyBase = document.getElementById('joystick-base');
 const joyStick = document.getElementById('joystick-stick');
 let joyActive = false;
-
 joyBase.addEventListener('pointerdown', (e) => { joyActive = true; joyBase.setPointerCapture(e.pointerId); });
 joyBase.addEventListener('pointermove', (e) => {
   if (!joyActive) return;
@@ -345,18 +372,11 @@ joyBase.addEventListener('pointermove', (e) => {
   const maxR = 36;
   const len = Math.hypot(dx, dy) || 1;
   const clamped = Math.min(len, maxR);
-  const nx = (dx / len) * (clamped / maxR);
-  const ny = (dy / len) * (clamped / maxR);
-  touch.x = nx;
-  touch.y = ny;
-  joyStick.style.transform = `translate(calc(-50% + ${nx * maxR}px), calc(-50% + ${ny * maxR}px))`;
+  touch.x = (dx / len) * (clamped / maxR);
+  touch.y = (dy / len) * (clamped / maxR);
+  joyStick.style.transform = `translate(calc(-50% + ${touch.x * maxR}px), calc(-50% + ${touch.y * maxR}px))`;
 });
-const resetJoy = () => {
-  joyActive = false;
-  touch.x = 0;
-  touch.y = 0;
-  joyStick.style.transform = 'translate(-50%, -50%)';
-};
+const resetJoy = () => { joyActive = false; touch.x = 0; touch.y = 0; joyStick.style.transform = 'translate(-50%, -50%)'; };
 joyBase.addEventListener('pointerup', resetJoy);
 joyBase.addEventListener('pointercancel', resetJoy);
 
@@ -370,7 +390,6 @@ document.querySelectorAll('.act-btn').forEach((btn) => {
   btn.addEventListener('pointercancel', () => { if (act === 'block') touch.block = false; });
 });
 
-// Character select UI
 const charGrid = document.getElementById('char-grid');
 ROSTER.forEach((c) => {
   const card = document.createElement('div');
@@ -394,12 +413,7 @@ document.querySelectorAll('.diff-btn').forEach((btn) => {
 
 document.getElementById('start-btn').onclick = startMatch;
 document.getElementById('rematch-btn').onclick = startMatch;
-document.getElementById('pause-btn').onclick = () => {
-  if (phase === 'play') {
-    phase = 'pause';
-    endMatch('PAUSED', 'Ready to jump back in?');
-  }
-};
+document.getElementById('pause-btn').onclick = () => { if (phase === 'play') { phase = 'pause'; endMatch('PAUSED', 'Ready to jump back in?'); } };
 document.getElementById('menu-btn').onclick = () => {
   phase = 'select';
   document.getElementById('end-screen').classList.add('hidden');
@@ -407,7 +421,6 @@ document.getElementById('menu-btn').onclick = () => {
   document.getElementById('select-screen').classList.remove('hidden');
 };
 
-// Main loop
 let last = performance.now();
 let elapsed = 0;
 
@@ -417,34 +430,34 @@ function animate(now) {
   last = now;
   elapsed += rawDt;
 
-  if (phase === 'play' && p1 && p2) {
-    if (hitStop > 0) {
+  if ((phase === 'play' || phase === 'end') && p1 && p2) {
+    if (hitStop > 0 && phase === 'play') {
       hitStop -= rawDt;
     } else {
-      roundTimer -= rawDt;
-      if (comboTimer > 0) comboTimer -= rawDt;
-      else comboCount = 0;
+      if (phase === 'play') {
+        roundTimer -= rawDt;
+        if (comboTimer > 0) comboTimer -= rawDt;
+        else comboCount = 0;
 
-      const p1Input = {
-        move: (keys['KeyD'] || keys['ArrowRight'] ? 1 : 0) - (keys['KeyA'] || keys['ArrowLeft'] ? 1 : 0) + (Math.abs(touch.x) > 0.15 ? touch.x : 0),
-        jump: keys['KeyW'] || keys['ArrowUp'] || touch.y < -0.55,
-        crouch: keys['KeyS'] || keys['ArrowDown'] || touch.y > 0.55,
-        block: keys['Space'] || touch.block,
-        action: null,
-      };
-      p1Input.move = Math.max(-1, Math.min(1, p1Input.move));
+        const p1Input = {
+          move: (keys['KeyD'] || keys['ArrowRight'] ? 1 : 0) - (keys['KeyA'] || keys['ArrowLeft'] ? 1 : 0) + (Math.abs(touch.x) > 0.15 ? touch.x : 0),
+          jump: keys['KeyW'] || keys['ArrowUp'] || touch.y < -0.55,
+          crouch: keys['KeyS'] || keys['ArrowDown'] || touch.y > 0.55,
+          block: keys['Space'] || touch.block,
+          action: null,
+        };
+        p1Input.move = Math.max(-1, Math.min(1, p1Input.move));
+        const p2Input = ai.update(rawDt, p2, p1);
+        updateFighter(p1, p2, rawDt, p1Input);
+        updateFighter(p2, p1, rawDt, p2Input);
+      }
 
-      const p2Input = ai.update(rawDt, p2, p1);
-      updateFighter(p1, p2, rawDt, p1Input);
-      updateFighter(p2, p1, rawDt, p2Input);
+      animateRig(p1.rig, p1.state, elapsed, p1.stateTime, p1.vx, p1.vy, p1.y);
+      animateRig(p2.rig, p2.state, elapsed, p2.stateTime, p2.vx, p2.vy, p2.y);
 
-      animateRig(p1.rig, p1.state, elapsed, p1.stateTime, p1.vx);
-      animateRig(p2.rig, p2.state, elapsed, p2.stateTime, p2.vx);
-
-      // Dynamic camera
       const midX = (p1.x + p2.x) * 0.5;
       const dist = Math.abs(p1.x - p2.x);
-      const targetZ = Math.max(9.8, Math.min(15.2, 7.6 + dist * 0.72));
+      const targetZ = Math.max(9.6, Math.min(15.2, 7.5 + dist * 0.72));
       camera.position.x += (midX - camera.position.x) * 0.08;
       camera.position.z += (targetZ - camera.position.z) * 0.08;
       camera.position.y += ((3.3 + Math.max(p1.y, p2.y) * 0.25) - camera.position.y) * 0.08;
@@ -456,21 +469,28 @@ function animate(now) {
         shakeMag *= 0.82;
       }
 
-      // VFX update
       for (let i = vfxList.length - 1; i >= 0; i--) {
         const v = vfxList[i];
         v.life -= rawDt;
         v.mesh.position.x += v.vx * rawDt;
         v.mesh.material.opacity = Math.max(0, v.life / v.maxLife);
-        if (v.life <= 0) {
-          scene.remove(v.mesh);
-          vfxList.splice(i, 1);
-        }
+        if (v.life <= 0) { scene.remove(v.mesh); vfxList.splice(i, 1); }
+      }
+
+      for (let i = particles.length - 1; i >= 0; i--) {
+        const pt = particles[i];
+        pt.life -= rawDt;
+        pt.vy += GRAVITY * 0.45 * rawDt;
+        pt.mesh.position.x += pt.vx * rawDt;
+        pt.mesh.position.y += pt.vy * rawDt;
+        pt.mesh.rotation.x += 9 * rawDt;
+        pt.mesh.material.opacity = Math.max(0, pt.life / pt.maxLife);
+        if (pt.life <= 0) { scene.remove(pt.mesh); particles.splice(i, 1); }
       }
 
       updateHUD();
 
-      if (p1.hp <= 0 || p2.hp <= 0 || roundTimer <= 0) {
+      if (phase === 'play' && (p1.hp <= 0 || p2.hp <= 0 || roundTimer <= 0)) {
         const p1Won = p1.hp > p2.hp;
         endMatch(p1Won ? 'VICTORY!' : 'DEFEAT', `${p1Won ? p1.def.name : p2.def.name} wins the clash!`);
       }
