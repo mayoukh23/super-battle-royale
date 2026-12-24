@@ -2,18 +2,18 @@ import * as THREE from 'three';
 
 export const ROSTER = [
   {
-    id: 'rhea',
-    name: 'Rhea Voss',
-    title: 'Storm Boxer',
-    primary: '#1f2937',
-    secondary: '#334155',
-    accent: '#14b8a6',
-    skin: '#d99a73',
-    hair: '#b4532a',
-    aura: '#2dd4bf',
-    speed: 6.8,
-    power: 1.08,
-    ultName: 'THUNDER HOOK',
+    id: 'goku',
+    name: 'Goku',
+    title: 'Kamehameha Burst',
+    primary: '#ff6a00',
+    secondary: '#1d4ed8',
+    accent: '#fb923c',
+    skin: '#f4c49c',
+    hair: '#111827',
+    aura: '#38bdf8',
+    speed: 6.7,
+    power: 1.1,
+    ultName: 'KAMEHAMEHA',
   },
   {
     id: 'gojo',
@@ -254,7 +254,6 @@ function addHairLock(parent, mat, x, y, z, rx, ry, rz, len = 0.44, rad = 0.11) {
 }
 
 export function buildCharacterRig(def) {
-  if (def.id === 'rhea') return buildRheaRig(def);
   const root = new THREE.Group();
   const isSmall = def.id === 'shinchan';
   const scale = isSmall ? 0.84 : 1.05;
@@ -545,150 +544,4 @@ export function animateRig(rig, state, time, stateTime, vx, vy, y) {
     armR.pivot.rotation.z = -2.6;
     armL.pivot.rotation.z = -0.9;
   }
-}
-
-function makeRheaFace() {
-  const c = document.createElement('canvas');
-  c.width = c.height = 512;
-  const g = c.getContext('2d');
-  g.lineCap = 'round';
-  for (const [x, s] of [[180, -1], [332, 1]]) {
-    const eye = () => {
-      g.beginPath();
-      g.moveTo(x - 46, 258);
-      g.quadraticCurveTo(x, 212, x + 46, 252);
-      g.quadraticCurveTo(x, 306, x - 46, 258);
-    };
-    g.save(); eye(); g.clip();
-    g.fillStyle = '#fff'; g.fillRect(x - 50, 200, 100, 120);
-    const iris = g.createLinearGradient(0, 225, 0, 295);
-    iris.addColorStop(0, '#7c2d12'); iris.addColorStop(1, '#fbbf24');
-    g.fillStyle = iris; g.beginPath(); g.ellipse(x, 258, 25, 33, 0, 0, 7); g.fill();
-    g.fillStyle = '#1c0a05'; g.beginPath(); g.ellipse(x, 258, 11, 17, 0, 0, 7); g.fill();
-    g.fillStyle = '#fff'; g.beginPath(); g.arc(x - 10, 245, 8, 0, 7); g.arc(x + 9, 274, 4, 0, 7); g.fill();
-    g.restore();
-    g.strokeStyle = '#2a0f08'; g.lineWidth = 10;
-    g.beginPath(); g.moveTo(x - 48, 256); g.quadraticCurveTo(x, 208, x + 50, 248); g.stroke();
-    g.strokeStyle = '#7c2d12'; g.lineWidth = 9;
-    g.beginPath(); g.moveTo(x - s * 36, 205); g.lineTo(x + s * 40, 190); g.stroke();
-  }
-  g.strokeStyle = '#8a3b24'; g.lineWidth = 6;
-  g.beginPath(); g.moveTo(258, 304); g.lineTo(250, 316); g.stroke();
-  g.beginPath(); g.moveTo(228, 356); g.quadraticCurveTo(260, 370, 288, 350); g.stroke();
-  const t = new THREE.CanvasTexture(c);
-  t.colorSpace = THREE.SRGBColorSpace;
-  return t;
-}
-
-function buildRheaRig(def) {
-  const root = new THREE.Group();
-  const bodyPivot = new THREE.Group();
-  bodyPivot.scale.setScalar(1.05);
-  root.add(bodyPivot);
-
-  const suit = animeToonMat(def.primary, def.aura, 0.3);
-  const pants = animeToonMat(def.secondary, '#93c5fd', 0.2);
-  const teal = animeToonMat(def.accent, '#ccfbf1', 0.3);
-  const skin = animeToonMat(def.skin, '#fed7aa', 0.16);
-  const hair = animeToonMat(def.hair, '#fdba74', 0.35);
-
-  const part = (parent, geo, mat, x = 0, y = 0, z = 0) => {
-    const m = addOutlined(parent, geo, mat, 1.05);
-    m.position.set(x, y, z);
-    return m;
-  };
-  const tube = (top, bottom, h) => new THREE.CylinderGeometry(top, bottom, h, 16);
-  const ball = (r) => new THREE.SphereGeometry(r, 16, 12);
-
-  // Tapered athletic torso
-  part(bodyPivot, tube(0.29, 0.18, 0.44), suit, 0, 1.42).scale.x = 0.72;
-  part(bodyPivot, tube(0.18, 0.21, 0.28), skin, 0, 1.08).scale.x = 0.75;
-  part(bodyPivot, tube(0.22, 0.24, 0.22), pants, 0, 0.85).scale.x = 0.8;
-  part(bodyPivot, tube(0.23, 0.235, 0.07), teal, 0, 0.96).scale.x = 0.8;
-  part(bodyPivot, tube(0.075, 0.085, 0.16), skin, 0, 1.7);
-
-  const sashPivot = new THREE.Group();
-  sashPivot.position.set(-0.19, 0.96, 0);
-  bodyPivot.add(sashPivot);
-  part(sashPivot, new THREE.BoxGeometry(0.04, 0.42, 0.11), teal, -0.03, -0.2, 0.07);
-  part(sashPivot, new THREE.BoxGeometry(0.04, 0.32, 0.11), teal, -0.03, -0.15, -0.07);
-
-  const headPivot = new THREE.Group();
-  headPivot.position.y = 1.98;
-  bodyPivot.add(headPivot);
-  const R = 0.27;
-  part(headPivot, ball(R), skin);
-  // Face wraps around the front of the head so no features sink inside it
-  headPivot.add(new THREE.Mesh(
-    new THREE.SphereGeometry(R * 1.008, 24, 24, Math.PI - 0.95, 1.9, Math.PI / 2 - 0.95, 1.9),
-    new THREE.MeshBasicMaterial({ map: makeRheaFace(), transparent: true, depthWrite: false })
-  ));
-
-  const cap = part(headPivot, new THREE.SphereGeometry(R * 1.1, 24, 16, 0, Math.PI * 2, 0, Math.PI * 0.55), hair, -0.01, 0.015);
-  cap.rotation.z = 0.48;
-  // Side-swept bangs and face-framing strands
-  [-0.13, -0.04, 0.06].forEach((z, i) => {
-    const bang = part(headPivot, new THREE.ConeGeometry(0.065, 0.22 + i * 0.03, 8), hair, R * 0.86, 0.17, z);
-    bang.rotation.set(-0.7, 0, Math.PI - 0.25);
-  });
-  [-1, 1].forEach((s) => {
-    const lock = part(headPivot, new THREE.ConeGeometry(0.05, 0.38, 8), hair, 0.09, -0.08, s * R * 0.97);
-    lock.rotation.x = Math.PI;
-  });
-  // Long braid down the back
-  for (let i = 0; i < 9; i++) {
-    const bead = part(headPivot, ball(0.105 - i * 0.006), hair, -R - 0.04 - Math.sin(i * 0.3) * 0.07, 0.04 - i * 0.12, (i % 2 ? 1 : -1) * 0.018);
-    bead.scale.y = 1.15;
-  }
-  part(headPivot, tube(0.055, 0.055, 0.06), teal, -R - 0.07, -1.03);
-
-  const makeArm = (side) => {
-    const pivot = new THREE.Group();
-    pivot.position.set(0, 1.57, side * 0.34);
-    part(pivot, ball(0.095), skin);
-    part(pivot, tube(0.078, 0.062, 0.34), skin, 0, -0.18);
-    const forearm = new THREE.Group();
-    forearm.position.y = -0.36;
-    part(forearm, tube(0.062, 0.052, 0.18), skin, 0, -0.08);
-    part(forearm, tube(0.085, 0.11, 0.2), teal, 0, -0.24);
-    const fist = part(forearm, ball(0.115), suit, 0, -0.37);
-    pivot.add(forearm);
-    bodyPivot.add(pivot);
-    return { pivot, forearm, fist };
-  };
-
-  const makeLeg = (side) => {
-    const pivot = new THREE.Group();
-    pivot.position.set(0, 0.8, side * 0.14);
-    part(pivot, tube(0.125, 0.085, 0.42), pants, 0, -0.2);
-    const shin = new THREE.Group();
-    shin.position.y = -0.4;
-    part(shin, ball(0.085), pants);
-    part(shin, tube(0.085, 0.06, 0.24), pants, 0, -0.12);
-    part(shin, tube(0.085, 0.095, 0.18), teal, 0, -0.27);
-    part(shin, new THREE.BoxGeometry(0.28, 0.1, 0.16), suit, 0.06, -0.37);
-    pivot.add(shin);
-    bodyPivot.add(pivot);
-    return { pivot, shin };
-  };
-
-  const armL = makeArm(-1), armR = makeArm(1);
-  const legL = makeLeg(-1), legR = makeLeg(1);
-
-  const glow = (geo, opacity, extra = {}) => new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: def.aura, transparent: true, opacity, ...extra }));
-  const ultOrb = glow(ball(0.24), 0);
-  ultOrb.position.set(0.72, 1.35, 0);
-  bodyPivot.add(ultOrb);
-
-  const shadowDisc = glow(new THREE.CircleGeometry(0.66, 24), 0.45, { depthWrite: false });
-  shadowDisc.material.color.set('#000000');
-  shadowDisc.rotation.x = -Math.PI / 2;
-  const aura = glow(new THREE.RingGeometry(0.56, 0.96, 32), 0, { side: THREE.DoubleSide });
-  aura.rotation.x = -Math.PI / 2;
-  aura.position.y = 0.05;
-  const auraLight = new THREE.PointLight(def.aura, 0, 8);
-  auraLight.position.set(0, 1.4, 0.5);
-  root.add(shadowDisc, aura, auraLight);
-
-  return { root, bodyPivot, headPivot, sashPivot, armL, armR, legL, legR, ultOrb, shadowDisc, aura, auraLight, def };
 }
