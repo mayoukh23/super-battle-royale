@@ -43,7 +43,28 @@
 .note{font-size:10px;opacity:.55;line-height:1.5;margin-top:16px}
 #message{position:fixed;left:50%;top:26%;transform:translate(-50%,-50%);font-weight:1000;font-size:clamp(28px,7vw,64px);letter-spacing:2px;color:#fff;text-shadow:0 5px 0 #b83a45,0 9px 20px #000;pointer-events:none;opacity:0;transition:opacity .2s;z-index:3}
 #restart{pointer-events:auto;display:none;margin:15px auto 0;background:#fff;color:#152039;border:0;border-radius:9px;padding:10px 20px;font-weight:900}
-@media(max-width:600px){.fighter-ui{padding:7px 9px}.bar{height:10px}.pad{grid-template-columns:repeat(3,42px);grid-template-rows:repeat(2,39px)}.actionpad{grid-template-columns:repeat(2,51px);gap:6px}.actionpad .ctrl{height:43px}.bottom{align-items:end}#hint{font-size:9px;max-width:36%}}
+#orientation{position:fixed;top:112px;left:50%;transform:translateX(-50%);z-index:2;pointer-events:none;background:#07102099;border:1px solid #ffffff30;border-radius:20px;padding:5px 10px;font-size:10px;letter-spacing:1px;color:#d9f8ff}
+@media(max-width:700px){
+ .fighter-ui{padding:7px 9px;max-width:42vw}.bar{height:10px}.sub{font-size:8px;letter-spacing:.6px}
+ .pad{grid-template-columns:repeat(3,39px);grid-template-rows:repeat(2,37px);gap:4px}
+ .actionpad{grid-template-columns:repeat(2,48px);gap:5px}.actionpad .ctrl{height:40px;font-size:10px}
+ .bottom{align-items:end;gap:5px}#hint{font-size:8px;max-width:31%;padding:6px 7px}
+ #orientation{top:94px;font-size:9px}
+}
+@media(max-height:520px) and (orientation:landscape){
+ #hud{padding:8px 14px}.fighter-ui{padding:6px 9px}.bar{height:9px}
+ .pad{grid-template-columns:repeat(3,38px);grid-template-rows:repeat(2,32px)}
+ .actionpad .ctrl{height:34px}.bottom{align-items:end}#hint{font-size:8px}
+ #orientation{top:75px}
+}
+@media(orientation:portrait) and (max-width:700px){
+ .top{gap:5px}.fighter-ui{max-width:43vw}.name{font-size:11px}
+ #timer{font-size:25px}#round{font-size:8px}
+ .bottom{flex-wrap:wrap;justify-content:space-between}
+ #hint{max-width:35%;font-size:8px}
+ .controls{gap:5px}
+}
+
 @media(orientation:portrait){#hint:after{content:" • Rotate your phone for the best view"}}
 </style>
 </head>
@@ -68,18 +89,18 @@
   </div>
  </div>
 </div>
-<div id="message">FIGHT!</div>
+<div id="orientation">AUTO VIEW · PORTRAIT</div>\n<div id="message">FIGHT!</div>
 <div id="overlay">
  <div class="card">
   <div class="logo">SUPER <span>BATTLE</span><br>ROYALE</div>
-  <div class="tag">MULTIVERSE CLASH · PLAYABLE PROTOTYPE 0.1</div>
+  <div class="tag">MULTIVERSE CLASH · RESPONSIVE PROTOTYPE 0.2</div>
   <div style="font-size:13px;opacity:.8">Choose your first champion</div>
   <div class="pickrow">
    <div class="pick selected" data-pick="nova"><div class="avatar">🌠</div><b>NOVA STRIKE</b><small>Starfall martial artist</small></div>
    <div class="pick" data-pick="ronin"><div class="avatar">⚔️</div><b>CYBER RONIN</b><small>Neon blade master</small></div>
   </div>
   <button id="start">ENTER THE ARENA</button>
-  <div class="note">Original prototype characters inspired by broad anime-action archetypes.<br>Desktop: WASD / arrows, J, K, L, Space. Mobile: use on-screen controls.<br>Best experienced in landscape orientation.</div>
+  <div class="note">Original prototype characters inspired by broad anime-action archetypes.<br>Desktop: WASD / arrows, J, K, L, Space. Mobile: use on-screen controls.<br>Automatically adapts to portrait and landscape orientation.</div>
   <button id="restart">FIGHT AGAIN</button>
  </div>
 </div>
@@ -90,7 +111,7 @@
 import * as THREE from 'three';
 const mount=document.getElementById('game');
 const scene=new THREE.Scene();scene.background=new THREE.Color(0x91c9e8);scene.fog=new THREE.Fog(0x91c9e8,24,58);
-const camera=new THREE.PerspectiveCamera(42,innerWidth/innerHeight,.1,100);camera.position.set(0,7.4,16.8);camera.lookAt(0,2.3,0);
+const camera=new THREE.PerspectiveCamera(42,innerWidth/innerHeight,.1,100);\nfunction adaptCamera(){const portrait=innerHeight>innerWidth;camera.aspect=innerWidth/innerHeight;camera.fov=portrait?39:42;camera.position.set(0,portrait?5.8:7.4,portrait?12.8:16.8);camera.lookAt(0,portrait?1.65:2.3,0);camera.updateProjectionMatrix();document.getElementById('orientation').textContent=portrait?'AUTO VIEW · PORTRAIT':'AUTO VIEW · LANDSCAPE';}\nadaptCamera();
 const renderer=new THREE.WebGLRenderer({antialias:true});renderer.setPixelRatio(Math.min(devicePixelRatio,1.8));renderer.setSize(innerWidth,innerHeight);renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.12;mount.appendChild(renderer.domElement);
 scene.add(new THREE.HemisphereLight(0xd9f5ff,0x4a3854,2.1));
 const sun=new THREE.DirectionalLight(0xfff0d2,3.2);sun.position.set(-6,12,8);sun.castShadow=true;sun.shadow.mapSize.set(1024,1024);scene.add(sun);
@@ -135,7 +156,7 @@ const overlay=document.getElementById('overlay'),message=document.getElementById
 function announce(t){message.textContent=t;message.style.opacity=1;setTimeout(()=>message.style.opacity=0,950)}
 function reset(){
  if(player)scene.remove(player);if(enemy)scene.remove(enemy);
- player=makeFighter(selected,-3.1);enemy=makeFighter(selected==='nova'?'ronin':'nova',3.1);
+ const portrait=innerHeight>innerWidth;const gap=portrait?1.15:3.1;player=makeFighter(selected,-gap);enemy=makeFighter(selected==='nova'?'ronin':'nova',gap);
  player.rotation.y=0;enemy.rotation.y=Math.PI;
  player.userData.health=100;enemy.userData.health=100;timeLeft=99;ended=false;
  document.getElementById('php').style.width='100%';document.getElementById('ehp').style.width='100%';document.getElementById('timer').textContent='99';
@@ -176,13 +197,13 @@ function updateFighter(f,dt,isPlayer){
   }else{
    aiClock+=dt;let dx=player.position.x-f.position.x,dist=Math.abs(dx);
    f.rotation.y=dx>0?0:Math.PI;
-   if(dist>1.65)f.position.x+=Math.sign(dx)*2.1*dt;
+   if(dist>(innerHeight>innerWidth?1.05:1.65))f.position.x+=Math.sign(dx)*2.1*dt;
    if(dist<2.2&&Math.random()<.035)attack(f,player,Math.random()<.2?'special':Math.random()<.5?'heavy':'light');
    d.block=dist<1.5&&Math.random()<.02;
   }
  }
  d.vy-=18*dt;f.position.y+=d.vy*dt;if(f.position.y<=0){f.position.y=0;d.vy=0;d.onGround=true;}
- f.position.x=THREE.MathUtils.clamp(f.position.x,-6.7,6.7);f.position.z=THREE.MathUtils.clamp(f.position.z,-3.5,3.5);
+ const portrait=innerHeight>innerWidth;f.position.x=THREE.MathUtils.clamp(f.position.x,portrait?-2.15:-6.7,portrait?2.15:6.7);f.position.z=THREE.MathUtils.clamp(f.position.z,portrait?-2.1:-3.5,portrait?2.1:3.5);
  d.walk+=dt*9;
  d.torso.rotation.z=d.attack>0?(d.attackType==='heavy'?.28:.12)*Math.sin(d.attack*18):Math.sin(d.walk)*.035;
  for(let l of d.limbs){
@@ -203,11 +224,11 @@ function loop(now){
   if(player.userData.health<=0)finish('KNOCKOUT — CPU WINS');if(enemy.userData.health<=0)finish('KNOCKOUT — YOU WIN');
  }
  if(player&&enemy){
-  let mid=(player.position.x+enemy.position.x)/2;camera.position.x+=(mid-camera.position.x)*dt*2;camera.lookAt(mid*.3,2.1,0);
+  let mid=(player.position.x+enemy.position.x)/2;camera.position.x+=(mid-camera.position.x)*dt*2;camera.lookAt(mid*.22,innerHeight>innerWidth?1.65:2.1,0);
  }
  renderer.render(scene,camera);
 }
 requestAnimationFrame(loop);
-addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);});
+addEventListener('resize',()=>{adaptCamera();renderer.setSize(innerWidth,innerHeight);if(player&&enemy){const gap=innerHeight>innerWidth?1.15:3.1;player.position.x=Math.min(player.position.x,-gap);enemy.position.x=Math.max(enemy.position.x,gap);}});
 </script>
 </body></html>
