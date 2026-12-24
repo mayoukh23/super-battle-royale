@@ -168,27 +168,50 @@ export function buildCharacterRig(def) {
 const gltfLoader = new GLTFLoader();
 const modelCache = new Map();
 
+function showLoadError(msg) {
+  let el = document.getElementById('glb-debug');
+  if (!el) {
+    el = document.createElement('div');
+    el.id = 'glb-debug';
+    el.style.cssText = 'position:fixed;bottom:4px;left:4px;z-index:99;background:rgba(0,0,0,0.78);color:#fda4af;font:11px monospace;padding:4px 8px;border-radius:6px;max-width:95vw;';
+    document.body.appendChild(el);
+  }
+  el.textContent = msg;
+}
+
 export function tryLoadExternalModel(rig, def, onLoaded) {
   const url = `assets/models/${def.id}.glb`;
 
   const attachGltf = (gltf) => {
-    const model = gltf.scene.clone(true);
+    const model = SkeletonUtils.clone(gltf.scene);
     const cfg = def.glb || { targetHeight: 1.95, yaw: 0, yOffset: 0 };
 
+    model.updateMatrixWorld(true);
     const box = new THREE.Box3().setFromObject(model);
-    const height = Math.max(0.001, box.max.y - box.min.y);
+    const size = new THREE.Vector3();
+    const center = new THREE.Vector3();
+    box.getSize(size);
+    box.getCenter(center);
+
+    const height = Math.max(0.001, size.y);
     const factor = cfg.targetHeight / height;
 
-    model.scale.multiplyScalar(factor);
-    model.rotation.y += cfg.yaw;
-    model.position.y += cfg.yOffset;
+    model.scale.setScalar(factor);
+    model.position.set(
+      -center.x * factor,
+      -box.min.y * factor + (cfg.yOffset || 0),
+      -center.z * factor
+    );
+    model.rotation.y += cfg.yaw || 0;
 
     model.traverse((o) => {
       if (o.isMesh) {
         o.castShadow = true;
         o.receiveShadow = true;
+        o.frustumCulled = false;
         if (o.material) {
-          o.material.side = THREE.FrontSide;
+          o.material.side = THREE.DoubleSide;
+          o.material.needsUpdate = true;
         }
       }
     });
@@ -200,7 +223,9 @@ export function tryLoadExternalModel(rig, def, onLoaded) {
   };
 
   if (modelCache.has(url)) {
-    modelCache.get(url).then(attachGltf).catch(() => {});
+    modelCache.get(url).then(attachGltf).catch((err) => {
+      showLoadError(`${def.id}: ${err?.message || err}`);
+    });
     return;
   }
 
@@ -208,7 +233,8 @@ export function tryLoadExternalModel(rig, def, onLoaded) {
     gltfLoader.load(url, resolve, undefined, reject);
   });
   modelCache.set(url, promise);
-  promise.then(attachGltf).catch(() => {
+  promise.then(attachGltf).catch((err) => {
+    showLoadError(`${def.id}: ${err?.message || err}`);
     rig.fallbackGroup.visible = true;
   });
 }
