@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
   <meta name="theme-color" content="#10172b">
-  <title>Super Battle Royale</title>
+  <title>Super Battle Royale — Anime Clash</title>
   <link rel="stylesheet" href="./style.css">
   <script type="importmap">
     {"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js"}}
@@ -17,13 +17,13 @@
 
     <section id="hud" aria-label="Fight status">
       <div class="fighter-card player-card">
-        <div class="fighter-line"><span id="player-name">NOVA STRIKE</span><small>PLAYER 1</small></div>
+        <div class="fighter-line"><span id="player-name">GOKU</span><small>PLAYER 1</small></div>
         <div class="health-track"><div id="player-health" class="health-fill"></div></div>
         <div class="meter-track"><div id="player-meter" class="meter-fill"></div></div>
       </div>
       <div id="round-clock"><strong id="clock">60</strong><small>ROUND 1</small></div>
       <div class="fighter-card cpu-card">
-        <div class="fighter-line"><small>CPU</small><span id="cpu-name">EMBER FANG</span></div>
+        <div class="fighter-line"><small>CPU</small><span id="cpu-name">GOJO SATORU</span></div>
         <div class="health-track"><div id="cpu-health" class="health-fill"></div></div>
         <div class="meter-track"><div id="cpu-meter" class="meter-fill"></div></div>
       </div>
@@ -49,15 +49,15 @@
 
     <section id="menu" class="overlay">
       <div class="menu-card">
-        <div class="eyebrow">MULTIVERSE CLASH</div>
+        <div class="eyebrow">ANIME MULTIVERSE CLASH</div>
         <h1>SUPER <em>BATTLE</em><br>ROYALE</h1>
-        <p class="intro">Choose a champion. Enter the arena. Make your legend.</p>
+        <p class="intro">Four worlds collide. Choose your fighter and unleash a signature ultimate.</p>
         <div class="section-heading">CHOOSE YOUR FIGHTER</div>
         <div id="fighter-select" class="fighter-select">
-          <button class="fighter-choice chosen" data-fighter="nova"><span class="portrait nova-portrait">✦</span><b>NOVA STRIKE</b><small>STARFALL MARTIAL ARTIST</small></button>
-          <button class="fighter-choice" data-fighter="ember"><span class="portrait ember-portrait">♨</span><b>EMBER FANG</b><small>VOLCANIC BRAWLER</small></button>
-          <button class="fighter-choice" data-fighter="jade"><span class="portrait jade-portrait">❖</span><b>JADE TEMPEST</b><small>WIND TEMPLE GUARDIAN</small></button>
-          <button class="fighter-choice" data-fighter="volt"><span class="portrait volt-portrait">ϟ</span><b>VOLT ZERO</b><small>CYBER STREET RONIN</small></button>
+          <button class="fighter-choice chosen" data-fighter="goku"><span class="portrait goku-portrait">悟</span><b>GOKU</b><small>SAIYAN MARTIAL ARTIST</small><i>KAMEHAMEHA</i></button>
+          <button class="fighter-choice" data-fighter="gojo"><span class="portrait gojo-portrait">無</span><b>GOJO SATORU</b><small>LIMITLESS SORCERER</small><i>HOLLOW PURPLE</i></button>
+          <button class="fighter-choice" data-fighter="naruto"><span class="portrait naruto-portrait">忍</span><b>NARUTO</b><small>HIDDEN LEAF NINJA</small><i>RASENGAN</i></button>
+          <button class="fighter-choice" data-fighter="shinchan"><span class="portrait shinchan-portrait">し</span><b>SHINCHAN</b><small>THE CHAOS KID</small><i>BUTT-SHOCK BLAST</i></button>
         </div>
         <div class="menu-options">
           <label>ARENA
@@ -76,7 +76,7 @@
           </label>
         </div>
         <button id="start-button" class="primary-button">ENTER THE ARENA <span>➜</span></button>
-        <p class="fine-print">Original cartoon fighters · Browser 3D prototype · Touch + keyboard</p>
+        <p class="fine-print">Four custom-built 3D anime-inspired fighters · Touch + keyboard</p>
       </div>
     </section>
 
