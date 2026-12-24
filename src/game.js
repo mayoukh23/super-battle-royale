@@ -10,6 +10,17 @@ const MAX_HP = 150;
 const ROUNDS_TO_WIN = 2;
 const MAX_ROUNDS = 3;
 
+const STYLE_BY_ID = {
+  naruto: { archetype: 'rushdown', startupScale: 0.86, reachBonus: 0.05, parryWindow: 0.14 },
+  shinchan: { archetype: 'rushdown', startupScale: 0.88, reachBonus: 0.0, parryWindow: 0.16 },
+  sukuna: { archetype: 'rushdown', startupScale: 0.85, reachBonus: 0.18, parryWindow: 0.15 },
+  goku: { archetype: 'zoner', startupScale: 1.0, reachBonus: 0.15, parryWindow: 0.16 },
+  vegeta: { archetype: 'zoner', startupScale: 0.96, reachBonus: 0.2, parryWindow: 0.15 },
+  piccolo: { archetype: 'zoner', startupScale: 1.02, reachBonus: 0.35, parryWindow: 0.16 },
+  gojo: { archetype: 'trickster', startupScale: 0.9, reachBonus: 0.18, parryWindow: 0.24 },
+  kakashi: { archetype: 'trickster', startupScale: 0.9, reachBonus: 0.12, parryWindow: 0.24 },
+};
+
 const canvas = document.getElementById('game-canvas');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
 renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.75));
@@ -176,6 +187,7 @@ const vfxList = [];
 const particles = [];
 const rings = [];
 const ghosts = [];
+const slashes = [];
 
 const keys = {};
 const touch = { x: 0, y: 0, block: false };
@@ -205,6 +217,18 @@ function spawnShockRing(x, y, color, maxScale = 2.8) {
   rings.push({ mesh, life: 0.28, maxLife: 0.28, maxScale });
 }
 
+function spawnSlashArc(f, color, tilt = 0) {
+  const mesh = new THREE.Mesh(
+    new THREE.RingGeometry(0.55, 0.86, 18, 1, -Math.PI * 0.45, Math.PI * 0.9),
+    new THREE.MeshBasicMaterial({ color, side: THREE.DoubleSide, transparent: true, opacity: 0.92 })
+  );
+  mesh.position.set(f.x + f.facing * 1.15, f.y + 1.28, 0.25);
+  mesh.rotation.y = f.facing > 0 ? 0 : Math.PI;
+  mesh.rotation.z = tilt;
+  scene.add(mesh);
+  slashes.push({ mesh, life: 0.16, maxLife: 0.16 });
+}
+
 function spawnAfterimage(f) {
   const ghost = new THREE.Mesh(
     new THREE.CapsuleGeometry(0.32, 0.9, 6, 10),
@@ -215,6 +239,24 @@ function spawnAfterimage(f) {
   ghosts.push({ mesh: ghost, life: 0.22, maxLife: 0.22 });
 }
 
+function setFighterFlash(f, active) {
+  f.rig.bodyPivot.traverse((o) => {
+    if (o.isMesh && o.material && o.material.emissive && o.material.color) {
+      if (active) {
+        if (!o.userData.origEmissive) {
+          o.userData.origEmissive = o.material.emissive.getHex();
+          o.userData.origEmissiveInt = o.material.emissiveIntensity;
+        }
+        o.material.emissive.set('#ffffff');
+        o.material.emissiveIntensity = 0.65;
+      } else if (o.userData.origEmissive !== undefined) {
+        o.material.emissive.setHex(o.userData.origEmissive);
+        o.material.emissiveIntensity = o.userData.origEmissiveInt;
+      }
+    }
+  });
+}
+
 function makeFighter(def, x, facing, isAI) {
   const rig = buildCharacterRig(def);
   rig.root.position.set(x, 0, 0);
@@ -222,9 +264,12 @@ function makeFighter(def, x, facing, isAI) {
   scene.add(rig.root);
 
   return {
-    def, rig, x, y: 0, vx: 0, vy: 0, facing, isAI,
+    def, style: STYLE_BY_ID[def.id] || STYLE_BY_ID.goku,
+    rig, x, y: 0, vx: 0, vy: 0, facing, isAI,
     hp: MAX_HP, maxHp: MAX_HP, guard: 100, superMeter: 35,
-    state: 'idle', stateTime: 0, attackHit: false, cancelOpen: false, invuln: 0, ghostTimer: 0,
+    state: 'idle', stateTime: 0, blockTime: 0,
+    chainStep: 0, attackHit: false, cancelOpen: false,
+    invuln: 0, flashTimer: 0, ghostTimer: 0,
   };
 }
 
@@ -236,6 +281,7 @@ function clearVfx() {
   while (particles.length) scene.remove(particles.pop().mesh);
   while (rings.length) scene.remove(rings.pop().mesh);
   while (ghosts.length) scene.remove(ghosts.pop().mesh);
+  while (slashes.length) scene.remove(slashes.pop().mesh);
 }
 
 function clearFighters() {
@@ -257,10 +303,14 @@ function resetFighterForRound(f, x, facing) {
   f.superMeter = Math.max(25, f.superMeter);
   f.state = 'idle';
   f.stateTime = 0;
+  f.blockTime = 0;
+  f.chainStep = 0;
   f.attackHit = false;
   f.cancelOpen = false;
   f.invuln = 0;
+  f.flashTimer = 0;
   f.ghostTimer = 0;
+  setFighterFlash(f, false);
   f.rig.root.position.set(x, 0, 0);
   f.rig.root.rotation.y = facing > 0 ? 0 : Math.PI;
 }
@@ -346,23 +396,40 @@ function triggerDash(f, dir) {
   if (!['idle', 'walk', 'run', 'crouch'].includes(f.state) || f.y > 0) return;
   f.state = 'dash';
   f.stateTime = 0;
+  f.chainStep = 0;
   f.invuln = 0.22;
-  f.vx = (dir || f.facing) * 14.5;
+  f.vx = (dir || f.facing) * 15.2;
   spawnBurst(f.x, f.y + 0.5, f.def.aura, 7, 3.5);
   spawnAfterimage(f);
 }
 
 function triggerAction(f, action) {
   const canNormal = ['idle', 'walk', 'run', 'jump', 'fall', 'crouch', 'dash'].includes(f.state);
-  const canCancel = f.cancelOpen && ((f.state === 'punch' && (action === 'kick' || action === 'super')) || (f.state === 'kick' && action === 'super'));
+  const canCancel = f.cancelOpen && (
+    (f.state === 'punch' && (action === 'punch' || action === 'kick' || action === 'super')) ||
+    (f.state === 'kick' && (action === 'grab' || action === 'super'))
+  );
   if (!canNormal && !canCancel) return;
   if (action === 'super' && f.superMeter < 100) return;
+
+  if (action === 'punch' && f.state === 'punch' && f.cancelOpen) {
+    f.chainStep = Math.min(2, f.chainStep + 1);
+  } else if (action !== 'punch') {
+    f.chainStep = 0;
+  }
 
   f.state = action;
   f.stateTime = 0;
   f.attackHit = false;
   f.cancelOpen = false;
-  f.vx = f.facing * (action === 'kick' ? 2.6 : action === 'punch' ? 1.9 : action === 'super' ? 0.6 : 3.0);
+
+  const isLauncher = action === 'kick' && f.state === 'crouch';
+  const forwardImpulse = action === 'kick' ? 3.2 : action === 'punch' ? 2.1 + f.chainStep * 0.6 : action === 'super' ? 0.6 : 3.2;
+  f.vx = f.facing * forwardImpulse;
+  if (isLauncher) f.vy = 6.2;
+
+  if (action === 'punch') spawnSlashArc(f, f.def.aura, f.chainStep % 2 === 0 ? -0.35 : 0.35);
+  if (action === 'kick') spawnSlashArc(f, '#fde047', -0.85);
 
   if (action === 'super') {
     f.superMeter = 0;
@@ -374,16 +441,29 @@ function triggerAction(f, action) {
   }
 }
 
-function resolveHit(att, def, damage, reach, kb, isGrab = false, isSuper = false) {
+function resolveHit(att, def, damage, reach, kb, isGrab = false, isSuper = false, launchY = 2.5) {
+  const effectiveReach = reach + (isSuper ? 0 : att.style.reachBonus);
   const dx = Math.abs(def.x - att.x);
   const dy = Math.abs(def.y - att.y);
-  if (dx > reach || dy > (isSuper ? 2.8 : 1.7) || def.invuln > 0) return;
+  if (dx > effectiveReach || dy > (isSuper ? 2.8 : 1.75) || def.invuln > 0) return;
 
   att.attackHit = true;
   att.cancelOpen = true;
 
   const blocking = def.state === 'block' && !isGrab && def.guard > 0;
   if (blocking) {
+    if (def.blockTime <= def.style.parryWindow && !isSuper) {
+      att.state = 'hitstun';
+      att.stateTime = 0;
+      att.vx = -att.facing * 6.5;
+      def.superMeter = Math.min(100, def.superMeter + 18);
+      hitStop = 0.08;
+      shakeMag = 0.24;
+      spawnShockRing(def.x, def.y + 1.3, '#fde047', 3.0);
+      showCenter('PARRY!', 0.55);
+      return;
+    }
+
     const chip = damage * (isSuper ? 0.22 : 0.1);
     def.hp = Math.max(0, def.hp - chip);
     def.guard = Math.max(0, def.guard - (isSuper ? 32 : 14));
@@ -403,8 +483,10 @@ function resolveHit(att, def, damage, reach, kb, isGrab = false, isSuper = false
   def.hp = Math.max(0, def.hp - damage * att.def.power);
   def.state = 'hitstun';
   def.stateTime = 0;
+  def.flashTimer = 0.11;
+  setFighterFlash(def, true);
   def.vx = att.facing * kb;
-  def.vy = isSuper ? 6.8 : 2.5;
+  def.vy = isSuper ? 6.8 : launchY;
   att.superMeter = Math.min(100, att.superMeter + (isSuper ? 0 : 12));
   def.superMeter = Math.min(100, def.superMeter + 8);
 
@@ -415,13 +497,17 @@ function resolveHit(att, def, damage, reach, kb, isGrab = false, isSuper = false
 
   if (!att.isAI) {
     comboCount += 1;
-    comboTimer = 1.6;
+    comboTimer = 1.65;
   }
 }
 
 function updateFighter(f, other, dt, input) {
   f.stateTime += dt;
   if (f.invuln > 0) f.invuln -= dt;
+  if (f.flashTimer > 0) {
+    f.flashTimer -= dt;
+    if (f.flashTimer <= 0) setFighterFlash(f, false);
+  }
 
   if (f.hp <= 0) {
     f.state = 'ko';
@@ -431,6 +517,12 @@ function updateFighter(f, other, dt, input) {
     f.vx = 0;
   } else if (f.y === 0 && ['idle', 'walk', 'run', 'block'].includes(f.state)) {
     f.facing = other.x >= f.x ? 1 : -1;
+  }
+
+  if (f.state === 'block') {
+    f.blockTime += dt;
+  } else {
+    f.blockTime = 0;
   }
 
   if (f.state === 'dash') {
@@ -443,16 +535,21 @@ function updateFighter(f, other, dt, input) {
   } else if (f.state === 'hitstun') {
     if (f.stateTime > 0.34) f.state = 'idle';
   } else if (['punch', 'kick', 'grab', 'super'].includes(f.state)) {
-    const dur = f.state === 'punch' ? 0.28 : f.state === 'kick' ? 0.36 : f.state === 'grab' ? 0.38 : 0.62;
-    const hitAt = f.state === 'punch' ? 0.09 : f.state === 'kick' ? 0.14 : f.state === 'grab' ? 0.16 : 0.22;
+    const scale = f.state === 'super' ? 1 : f.style.startupScale;
+    const dur = (f.state === 'punch' ? 0.27 : f.state === 'kick' ? 0.36 : f.state === 'grab' ? 0.38 : 0.62) * scale;
+    const hitAt = (f.state === 'punch' ? 0.08 : f.state === 'kick' ? 0.13 : f.state === 'grab' ? 0.15 : 0.22) * scale;
     if (!f.attackHit && f.stateTime >= hitAt) {
-      if (f.state === 'punch') resolveHit(f, other, 8.5, 2.05, 4.3);
-      if (f.state === 'kick') resolveHit(f, other, 12.5, 2.4, 6.4);
-      if (f.state === 'grab') resolveHit(f, other, 14.5, 1.9, 7.6, true);
-      if (f.state === 'super') resolveHit(f, other, 30, 6.4, 10.8, false, true);
+      if (f.state === 'punch') resolveHit(f, other, 7.5 + f.chainStep * 2.5, 2.05, 3.8 + f.chainStep * 1.4, false, false, f.chainStep === 2 ? 4.4 : 2.1);
+      if (f.state === 'kick') resolveHit(f, other, 13.5, 2.45, 6.8, false, false, 4.8);
+      if (f.state === 'grab') resolveHit(f, other, 15.5, 1.95, 7.8, true, false, 3.2);
+      if (f.state === 'super') resolveHit(f, other, 30, 6.4, 10.8, false, true, 6.8);
+    }
+    if (f.stateTime >= dur * 0.68 && f.state !== 'super') {
+      f.cancelOpen = true;
     }
     if (f.stateTime >= dur) {
       f.state = 'idle';
+      f.chainStep = 0;
       f.cancelOpen = false;
     }
   } else if (f.state !== 'ko' && f.state !== 'victory') {
@@ -735,6 +832,15 @@ function animate(now) {
         r.mesh.scale.setScalar(0.5 + p * r.maxScale);
         r.mesh.material.opacity = Math.max(0, 1 - p);
         if (r.life <= 0) { scene.remove(r.mesh); rings.splice(i, 1); }
+      }
+
+      for (let i = slashes.length - 1; i >= 0; i--) {
+        const s = slashes[i];
+        s.life -= rawDt;
+        const p = 1 - s.life / s.maxLife;
+        s.mesh.scale.setScalar(0.85 + p * 0.7);
+        s.mesh.material.opacity = Math.max(0, 1 - p);
+        if (s.life <= 0) { scene.remove(s.mesh); slashes.splice(i, 1); }
       }
 
       for (let i = ghosts.length - 1; i >= 0; i--) {
