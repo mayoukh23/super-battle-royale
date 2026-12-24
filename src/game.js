@@ -110,89 +110,143 @@ function makeArena(kind) {
 }
 
 const fighterDefs = {
-  nova:{name:'NOVA STRIKE',title:'STARFALL MARTIAL ARTIST',skin:0xf2c09b,suit:0x2456a5,accent:0x45dfff,hair:0x27365f,boot:0x172b4c,glove:0xffc35b,mark:0xe9faff},
-  ember:{name:'EMBER FANG',title:'VOLCANIC BRAWLER',skin:0xc88764,suit:0x982e38,accent:0xff9a42,hair:0x241c2a,boot:0x342039,glove:0xffd06a,mark:0xffe2b0},
-  jade:{name:'JADE TEMPEST',title:'WIND TEMPLE GUARDIAN',skin:0xe8b58c,suit:0x176e5b,accent:0x7df0b0,hair:0x193a37,boot:0x183e3a,glove:0xe8d79d,mark:0xe4fff0},
-  volt:{name:'VOLT ZERO',title:'CYBER STREET RONIN',skin:0xd99b79,suit:0x34345f,accent:0xb58aff,hair:0x171a32,boot:0x1a203e,glove:0x5fe8ff,mark:0xf5e8ff}
+  goku:{name:'GOKU',title:'SAIYAN MARTIAL ARTIST',skin:0xf2c49d,suit:0xf07822,accent:0x42a9ff,hair:0x171923,boot:0x174a9a,glove:0xf0bd45,mark:0xffe7bd,style:'spiky',special:'KAMEHAMEHA',power:0x55c9ff},
+  gojo:{name:'GOJO SATORU',title:'THE LIMITLESS SORCERER',skin:0xf0c9b4,suit:0x111827,accent:0x65bfff,hair:0xf0f4ff,boot:0x101827,glove:0x1d2940,mark:0xffffff,style:'white',special:'HOLLOW PURPLE',power:0x9a7cff},
+  naruto:{name:'NARUTO',title:'HIDDEN LEAF NINJA',skin:0xf2c49e,suit:0xf07824,accent:0x202b42,hair:0xf7bd32,boot:0x28364c,glove:0x27364b,mark:0xfff0c7,style:'spiky',special:'RASENGAN',power:0x55aaff},
+  shinchan:{name:'SHINCHAN',title:'THE CHAOS KID',skin:0xf3c9a5,suit:0xe94436,accent:0xffd52f,hair:0x17151a,boot:0x344d9a,glove:0xf0c4a1,mark:0xffffff,style:'bowl',special:'BUTT-SHOCK BLAST',power:0xff6d46}
 };
 
 function makeFighter(id, x, facing) {
   const def=fighterDefs[id], root=new THREE.Group(); root.position.set(x,0,0); root.rotation.y=facing;
   scene.add(root);
-  const skin=material(def.skin), suit=material(def.suit), accent=material(def.accent,.42,.22), hair=material(def.hair), boot=material(def.boot), glove=material(def.glove,.38,.12);
-  const dark=material(0x18223a), eye=material(0x162033,.35), white=material(0xffffff);
-  // Boots, legs and knee guards
+  const skin=material(def.skin,.82), suit=material(def.suit,.58), accent=material(def.accent,.38,.18), hair=material(def.hair,.7), boot=material(def.boot,.55), glove=material(def.glove,.45,.08);
+  const dark=material(0x171b2a), eye=material(0x172033,.3), white=material(0xffffff,.28), gold=material(0xffd36c,.35,.45);
   const legs=[];
-  for(const s of [-1,1]){
-    const leg=new THREE.Group(); leg.position.set(s*.23,.92,0); root.add(leg);
-    capsule(leg,.155,.43,suit,0,-.23,0);
-    const shin=capsule(leg,.125,.34,boot,0,-.59,.015);
-    ball(leg,.15,accent,0,-.43,.07,1,.65,.65);
-    const foot=box(leg,.34,.19,.55,boot,0,-.84,.12);
-    ball(leg,.11,glove,0,-.84,.36);
+  // Chunky, readable anime proportions: hips, articulated knees, boots and layered costume.
+  for(const side of [-1,1]){
+    const leg=new THREE.Group(); leg.position.set(side*.22,.98,0); root.add(leg);
+    capsule(leg,.17,.39,suit,0,-.23,0);
+    ball(leg,.18,accent,0,-.43,.015,1,.72,.9);
+    const shin=new THREE.Group(); shin.position.set(0,-.48,0); leg.add(shin);
+    capsule(shin,.125,.35,side===1?boot:suit,0,-.19,0);
+    const bootMesh=mesh(new THREE.SphereGeometry(1,18,14),boot,shin,0,-.43,.13); bootMesh.scale.set(.22,.13,.34);
+    box(shin,.19,.055,.34,glove,0,-.35,.19);
     legs.push(leg);
   }
-  // Torso and jacket layers
-  const torso=new THREE.Group(); torso.position.y=1.36; root.add(torso);
-  capsule(torso,.36,.63,suit,0,0,0);
-  box(torso,.68,.16,.42,accent,0,.25,.015);
-  box(torso,.2,.55,.035,glove,0,-.04,.36,false);
-  box(torso,.75,.13,.47,dark,0,-.38,0);
-  torus(torso,.37,.065,accent,0,.34,0,Math.PI/2);
-  ball(torso,.13,glove,0,-.39,.26);
-  // Shoulder pads
-  for(const s of [-1,1]){
-    ball(torso,.22,accent,s*.46,.25,0,1.12,.82,1.1);
-    // Arm rig, upper arm, forearm and chunky glove
-    const arm=new THREE.Group(); arm.position.set(s*.51,.24,0); torso.add(arm);
-    capsule(arm,.145,.35,suit,0,-.22,0);
-    ball(arm,.16,accent,0,-.43,.02,1,1.05,1);
-    capsule(arm,.13,.28,skin,0,-.62,.02);
-    ball(arm,.19,glove,0,-.83,.09,1.1,.95,1.2);
-    ball(arm,.105,skin,0,-.86,.22,.9,.7,.65);
-    arm.userData.side=s;
-    if(!torso.userData.arms)torso.userData.arms=[];
-    torso.userData.arms.push(arm);
+  const torso=new THREE.Group(); torso.position.y=1.38; root.add(torso);
+  // Costume torso, collar, belt and character-specific layers.
+  capsule(torso,.37,.68,suit,0,0,0);
+  if(id==='goku'){
+    capsule(torso,.245,.62,material(0x174b9b),0,.01,.13);
+    box(torso,.75,.13,.47,material(0x174b9b),0,.29,0);
+    box(torso,.72,.13,.48,material(0x174b9b),0,-.37,0);
+    box(torso,.73,.13,.48,material(0x174b9b),0,-.30,.04);
+    box(torso,.74,.12,.48,material(0x174b9b),0,.32,.02);
+    box(torso,.18,.12,.52,material(0xffdf54),0,-.38,.12);
+  } else if(id==='gojo'){
+    box(torso,.68,.12,.43,material(0x28364d),0,.31,.02);
+    box(torso,.12,.52,.04,material(0x27364c),0,-.03,.34);
+    torus(torso,.37,.045,material(0x8b9ab5,.35,.5),0,.31,0,Math.PI/2);
+  } else if(id==='naruto'){
+    box(torso,.72,.16,.46,material(0x202b42),0,.25,0);
+    box(torso,.17,.62,.055,material(0x202b42),0,-.02,.35);
+    box(torso,.7,.12,.45,material(0x202b42),0,-.38,0);
+    ball(torso,.12,material(0x202b42),0,.4,.08,1,.55,1);
+  } else {
+    box(torso,.73,.12,.46,material(0xffd52f),0,-.37,0);
+    ball(torso,.13,skin,0,.36,.06,1,.6,1);
   }
-  // Neck and head
-  capsule(root,.13,.16,skin,0,1.88,0);
-  const head=new THREE.Group(); head.position.set(0,2.17,0); root.add(head);
-  ball(head,.34,skin,0,0,0,.94,1.08,.92);
-  // ears
-  for(const s of [-1,1]) ball(head,.085,skin,s*.32,-.02,0);
-  // Eye whites and pupils on front
-  for(const s of [-1,1]){
-    ball(head,.065,white,s*.125,.035,.29,1,.9,.45);
-    ball(head,.032,eye,s*.125,.035,.323);
-    ball(head,.014,white,s*.125+.01,.055,.34);
-    const brow=box(head,.14,.035,.035,hair,s*.125,.145,.29);
-    brow.rotation.z=s*.12;
+  // Shoulder caps and fully articulated arms with elbows and oversized anime fists.
+  const arms=[];
+  for(const side of [-1,1]){
+    const arm=new THREE.Group(); arm.position.set(side*.49,.25,0); torso.add(arm);
+    ball(arm,.205,accent,0,-.04,0,1.05,.9,1);
+    capsule(arm,.145,.36,suit,0,-.25,0);
+    const elbow=ball(arm,.14,skin,0,-.47,.015);
+    const fore=new THREE.Group(); fore.position.set(0,-.49,.015); arm.add(fore);
+    capsule(fore,.125,.29,id==='goku'?material(0x174b9b):id==='naruto'?material(0x26344a):suit,0,-.16,0);
+    if(id==='goku'||id==='naruto') torus(fore,.13,.035,glove,0,-.05,0,Math.PI/2);
+    const fist=ball(fore,.17,id==='gojo'?glove:skin,0,-.38,.09,1.08,.9,1.05);
+    // Knuckle plates add readable silhouette and highlights.
+    for(let k=0;k<3;k++) ball(fore,.035,glove,(k-1)*.075,-.39,.225,.9,.8,.65);
+    arm.userData.fore=fore; arm.userData.fist=fist; arm.userData.side=side; arms.push(arm);
   }
-  // Hair cap and swept spikes
-  ball(head,.34,hair,0,.22,-.015,1.02,.62,.98);
-  for(let i=0;i<7;i++){
-    const a=(i/6)*Math.PI-.15;
-    const spike=mesh(new THREE.ConeGeometry(.13,.43,7),hair,head,Math.cos(a)*.25,.37+Math.sin(a)*.10,-.02);
-    spike.rotation.z=-Math.cos(a)*.65; spike.rotation.x=Math.sin(a)*.25;
+  capsule(root,.13,.18,skin,0,1.9,0);
+  const head=new THREE.Group(); head.position.set(0,2.2,0); root.add(head);
+  const headRadius=id==='shinchan'?.39:.34;
+  ball(head,headRadius,skin,0,0,0,id==='shinchan'?1.06:1,.98,.92);
+  for(const side of [-1,1]) ball(head,.085,skin,side*(id==='shinchan'?.37:.32),-.035,0);
+  if(id==='gojo'){
+    // Signature black blindfold with layered white swept spikes.
+    box(head,.67,.145,.62,dark,0,.015,.285);
+    box(head,.69,.045,.05,material(0x53617b),0,-.055,.59);
+  } else {
+    for(const side of [-1,1]){
+      const eyeWhite=ball(head,id==='shinchan'?.075:.064,white,side*(id==='shinchan'?.13:.125),.02,.294,1,1,.42);
+      ball(head,id==='shinchan'?.035:.032,eye,side*(id==='shinchan'?.13:.125),.018,.326);
+      ball(head,.014,white,side*.125+.01,.04,.345);
+      const brow=box(head,id==='shinchan'?.18:.14,id==='shinchan'?.065:.035,.035,hair,side*.125,.14,.29); brow.rotation.z=side*.12;
+    }
   }
-  // Signature headband / crest
-  const band=box(head,.62,.09,.45,accent,0,.14,.12); band.rotation.z=.02;
-  ball(head,.09,glove,0,.17,.35);
-  // Cape / back flap for a strong silhouette
-  const cape=mesh(new THREE.ConeGeometry(.43,.85,4),material(def.suit,.88),root,0,1.15,-.36);
-  cape.rotation.x=Math.PI; cape.scale.set(1,.75,.35);
-  const aura=torus(root,.72,.025,accent,0,.12,0,Math.PI/2);
-  return {root,id,def,torso,head,arms:torso.userData.arms,legs,aura,health:100,meter:0,attack:null,stun:0,vy:0,onGround:true,block:false,walk:0,flash:0,aiCooldown:0,combo:0,lastAttack:'',comboTimer:0};
+  // Character-specific hair silhouettes.
+  if(def.style==='bowl'){
+    ball(head,.36,hair,0,.22,-.02,1.06,.63,1.02);
+    const fringe=mesh(new THREE.SphereGeometry(.27,16,10),hair,head,0,.16,.2); fringe.scale.set(1,.45,.45);
+  } else {
+    ball(head,.34,hair,0,.22,-.025,1.04,.64,1);
+    const count=id==='gojo'?9:11;
+    for(let i=0;i<count;i++){
+      const a=(i/(count-1))*Math.PI*1.45-.22;
+      const spike=mesh(new THREE.ConeGeometry(id==='gojo'?.115:.145,id==='gojo'?.42:.53,7),hair,head,Math.cos(a)*.23,.35+Math.sin(a)*.09,-.015);
+      spike.rotation.z=-Math.cos(a)*.72; spike.rotation.x=Math.sin(a)*.32;
+    }
+    if(id==='naruto') for(const side of [-1,1]){
+      const sideSpike=mesh(new THREE.ConeGeometry(.11,.36,6),hair,head,side*.28,.16,.02); sideSpike.rotation.z=-side*.9;
+    }
+  }
+  if(id==='goku'){
+    // Orange gi with blue wrist/boot accents and a blue waist sash.
+    box(root,.63,.13,.45,material(0x174b9b),0,1.02,0);
+    for(const side of [-1,1]){const wrist=torus(arms[side===-1?0:1].userData.fore,.13,.035,material(0x174b9b),0,-.06,0,Math.PI/2);}
+  }
+  if(id==='gojo'){
+    // Raised collar and white hair tufts at the crown.
+    box(torso,.74,.24,.18,dark,0,.48,.04);
+    for(let i=0;i<3;i++){const t=mesh(new THREE.ConeGeometry(.12,.3,6),hair,head,(i-1)*.13,.48,-.02);t.rotation.z=(i-1)*-.28;}
+  }
+  if(id==='naruto'){
+    const plate=box(head,.35,.15,.055,material(0x8b9caf,.32,.65),0,.22,.34);
+    box(head,.12,.045,.018,material(0x34475e),0,.22,.373);
+    for(const side of [-1,1]) for(let j=0;j<3;j++){
+      const whisker=box(head,.13,.018,.018,material(0x9b553d),side*.22,-.08-j*.045,.31); whisker.rotation.z=side*.12;
+    }
+  }
+  if(id==='shinchan'){
+    // Round cheeky face and simple thick brows; short legs emphasize his silhouette.
+    for(const side of [-1,1]) ball(head,.075,material(0xf29c83),side*.24,-.13,.27,1,.65,.25);
+    box(root,.55,.18,.43,material(0xffd52f),0,.68,0);
+  }
+  // Back accessory, belt details and aura ring.
+  if(id==='goku'){
+    const knot=ball(torso,.12,material(0x174b9b),0,-.34,-.3); knot.scale.set(1,.8,1);
+    const sash=mesh(new THREE.BoxGeometry(.12,.65,.08),material(0x174b9b),torso,.27,-.5,-.05); sash.rotation.z=-.28;
+  }
+  if(id==='naruto'){
+    const pouch=box(root,.2,.24,.13,material(0x9c6845),.31,.9,-.12); pouch.rotation.z=-.1;
+  }
+  const aura=torus(root,.74,.027,accent,0,.12,0,Math.PI/2);
+  const shadow=mesh(new THREE.CircleGeometry(.62,32),new THREE.MeshBasicMaterial({color:0x111827,transparent:true,opacity:.22,depthWrite:false}),root,0,.015,0,false); shadow.rotation.x=-Math.PI/2;
+  return {root,id,def,torso,head,arms,legs,aura,shadow,health:100,meter:0,attack:null,stun:0,vy:0,onGround:true,block:false,walk:0,flash:0,aiCooldown:0,combo:0,lastAttack:'',comboTimer:0,hitFlash:0};
 }
 
-let player=null,cpu=null,selected='nova',arena='sky',difficulty='normal',active=false,paused=false,ended=false;
+let player=null,cpu=null,selected='goku',arena='sky',difficulty='normal',active=false,paused=false,ended=false;
 let seconds=60,lastFrame=performance.now(),elapsed=0,effects=[],projectiles=[];
 let lastPortrait=innerHeight>innerWidth;
 const keys={};
 const joystick={x:0,y:0,pointer:null};
 let cpuLevel=1;
 
-function randomOther(id){return Object.keys(fighterDefs).find((k)=>k!==id)||'ember';}
+function randomOther(id){const pool=Object.keys(fighterDefs).filter(k=>k!==id);return pool[Math.floor(Math.random()*pool.length)]||'goku';}
 function setOrientationView(){
   const portrait=innerHeight>innerWidth;
   camera.aspect=innerWidth/innerHeight;
@@ -226,10 +280,23 @@ function makeBurst(position,color,amount=18,scale=1){
   effects.push({group,particles,life:.55,max:.55,scale});
 }
 function spawnProjectile(attacker,target){
-  const color=attacker.def.accent;
-  const orb=mesh(new THREE.IcosahedronGeometry(.32,2),new THREE.MeshBasicMaterial({color,emissive:color,emissiveIntensity:1.4}),scene,attacker.root.position.x,1.55,.1);
-  const halo=torus(orb,.43,.035,new THREE.MeshBasicMaterial({color:0xffffff,emissive:color,emissiveIntensity:1}),0,0,0,Math.PI/2);
-  projectiles.push({orb,from:attacker,target,life:1.1,speed:12,damage:28});
+  const color=attacker.def.power||attacker.def.accent;
+  const core=attacker.id==='shinchan'?new THREE.SphereGeometry(.38,20,16):attacker.id==='naruto'?new THREE.SphereGeometry(.3,24,18):new THREE.IcosahedronGeometry(.34,2);
+  const orb=mesh(core,new THREE.MeshBasicMaterial({color,emissive:color,emissiveIntensity:1.8}),scene,attacker.root.position.x,1.55,.1);
+  if(attacker.id==='goku'){
+    torus(orb,.48,.045,new THREE.MeshBasicMaterial({color:0xffffff,emissive:color,emissiveIntensity:1.25}),0,0,0,Math.PI/2);
+    torus(orb,.34,.025,new THREE.MeshBasicMaterial({color,emissive:color,emissiveIntensity:1.2}),Math.PI/2,0,0);
+  } else if(attacker.id==='gojo'){
+    torus(orb,.52,.055,new THREE.MeshBasicMaterial({color:0xe6dfff,emissive:color,emissiveIntensity:1.5}),.4,0,0);
+    torus(orb,.39,.035,new THREE.MeshBasicMaterial({color:0xffffff,emissive:color,emissiveIntensity:1.4}),0,.8,.3);
+  } else if(attacker.id==='naruto'){
+    for(let i=0;i<3;i++){const ring=torus(orb,.34+i*.055,.035,new THREE.MeshBasicMaterial({color:0xdaf5ff,emissive:color,emissiveIntensity:1.7}),i*.85,i*.7,0);ring.rotation.y=i*.8;}
+  } else {
+    const star=mesh(new THREE.OctahedronGeometry(.48,0),new THREE.MeshBasicMaterial({color:0xffdf63,emissive:0xff713f,emissiveIntensity:1.2}),orb,0,0,0);
+    star.scale.set(1.1,1.1,.55);
+  }
+  projectiles.push({orb,from:attacker,target,life:1.25,speed:attacker.id==='gojo'?15:12.5,damage:attacker.id==='gojo'?32:30});
+  makeBurst(new THREE.Vector3(attacker.root.position.x,1.5,.1),color,20,1.2);
 }
 function setBlock(f,value){f.block=value&&f.stun<=0;}
 function hit(target,damage,source,knock=2.2){
@@ -247,7 +314,7 @@ function hit(target,damage,source,knock=2.2){
 function performAttack(attacker,target,type){
   if(!active||paused||ended||attacker.attack||attacker.stun>0)return;
   if(type==='super'&&attacker.meter<100){if(attacker===player)announce('SUPER NOT READY');return;}
-  if(type==='super'){attacker.meter=0;spawnProjectile(attacker,target);attacker.attack={type,t:0,duration:.65,hit:true};announce('ULTIMATE!');makeBurst(new THREE.Vector3(attacker.root.position.x,1.3,0),attacker.def.accent,28,1.4);setHealthUI();return;}
+  if(type==='super'){attacker.meter=0;spawnProjectile(attacker,target);attacker.attack={type,t:0,duration:.78,hit:true};announce(attacker.def.special+'!');makeBurst(new THREE.Vector3(attacker.root.position.x,1.3,0),attacker.def.power||attacker.def.accent,36,1.6);setHealthUI();return;}
   const duration=type==='grab'?.48:type==='kick'?.4:.3;
   attacker.attack={type,t:0,duration,hit:false};
   const d=Math.abs(attacker.root.position.x-target.root.position.x);
@@ -346,26 +413,44 @@ function updateFighter(f,dt,isPlayer){
   f.root.position.x=THREE.MathUtils.clamp(f.root.position.x,-6.1,6.1);
   f.root.position.z=THREE.MathUtils.clamp(f.root.position.z,-1.2,1.2);
   const crouch=vertical>.55&&isPlayer;
-  f.torso.position.y=1.36-(crouch?.25:0);
-  f.head.position.y=2.17-(crouch?.25:0);
+  f.torso.position.y=1.38-(crouch?.22:0);
+  f.head.position.y=2.2-(crouch?.22:0);
   const moving=Math.abs(move)>.15;
-  f.torso.rotation.z=f.attack?Math.sin((f.attack.t/f.attack.duration)*Math.PI)*.24:Math.sin(f.walk)*.035;
-  f.torso.rotation.x=crouch?.12:0;
+  const phase=f.attack?Math.min(1,f.attack.t/f.attack.duration):0;
+  const swing=Math.sin(phase*Math.PI);
+  f.torso.rotation.z=f.attack?(f.attack.type==='kick'?.13:-swing*.3):Math.sin(f.walk)*.035;
+  f.torso.rotation.x=crouch?.16:(moving?Math.sin(f.walk*2)*.035:0);
+  f.head.rotation.z=f.block?0:Math.sin(f.walk*1.1)*.025;
   for(let i=0;i<2;i++){
-    const side=i===0?-1:1;
-    f.legs[i].rotation.x=moving?Math.sin(f.walk+(side===1?Math.PI:0))*.48:0;
-    f.arms[i].rotation.x=moving?Math.sin(f.walk+(side===1?Math.PI:0))*.11:0;
-    f.arms[i].rotation.z=(side===-1?1:-1)*(f.block?.65:0);
+    const side=i===0?-1:1,arm=f.arms[i],leg=f.legs[i];
+    leg.rotation.x=moving?Math.sin(f.walk+(side===1?Math.PI:0))*.62:Math.sin(f.walk*2)*.025;
+    arm.rotation.x=moving?Math.sin(f.walk+(side===1?Math.PI:0))*.16:0;
+    arm.rotation.z=(side===-1?1:-1)*(f.block?.78:0);
+    arm.userData.fore.rotation.x=0;
+    if(f.block){arm.rotation.x=-.7;arm.userData.fore.rotation.x=-.8;}
   }
   if(f.attack){
-    const p=Math.sin(Math.min(1,f.attack.t/f.attack.duration)*Math.PI);
-    const a=f.attack.type==='kick'?f.legs[1]:f.arms[1];
-    if(f.attack.type==='kick')a.rotation.x=-p*1.65;
-    else if(f.attack.type==='grab'){f.arms[0].rotation.x=-p*1.0;f.arms[1].rotation.x=-p*1.0;}
-    else {f.arms[1].rotation.x=-p*1.8;f.torso.rotation.x=-p*.16;}
+    const lead=f.arms[1],rear=f.arms[0];
+    if(f.attack.type==='punch'){
+      lead.rotation.x=-swing*2.35; lead.rotation.z=-.08-swing*.12; lead.userData.fore.rotation.x=-swing*.25;
+      rear.rotation.x=.35+swing*.45; f.torso.rotation.z=-swing*.34;
+    } else if(f.attack.type==='kick'){
+      f.legs[1].rotation.x=-swing*1.9; f.legs[0].rotation.x=.28*swing;
+      lead.rotation.x=-.7; rear.rotation.x=-.7; f.torso.rotation.x=-swing*.18;
+    } else if(f.attack.type==='grab'){
+      lead.rotation.x=-swing*1.15; rear.rotation.x=-swing*1.15;
+      lead.userData.fore.rotation.x=-swing*.65; rear.userData.fore.rotation.x=-swing*.65;
+      f.torso.rotation.x=-swing*.2;
+    } else if(f.attack.type==='super'){
+      lead.rotation.x=-1.2-swing*.35; rear.rotation.x=-1.2-swing*.35;
+      lead.rotation.z=-.25; rear.rotation.z=.25; f.torso.rotation.x=-.22;
+    }
   }
-  f.aura.scale.setScalar(f.meter>=100?1.45:1);
-  f.aura.material.opacity=f.meter>=100?.95:.52;
+  if(f.stun>0){f.torso.rotation.z=Math.sin(elapsed*42)*.12;f.head.rotation.z=Math.sin(elapsed*34)*.08;}
+  const glow=f.meter>=100?1.55:1;
+  f.aura.scale.setScalar(glow); f.aura.material.opacity=f.meter>=100?.95:.52;
+  f.root.scale.y=f.stun>0?.96:1;
+
 }
 function updateEffects(dt){
   for(let i=effects.length-1;i>=0;i--){
