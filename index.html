@@ -7,7 +7,7 @@
   <title>Super Battle Royale — Anime Clash</title>
   <link rel="stylesheet" href="./style.css">
   <script type="importmap">
-    {"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js"}}
+    {"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.188.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.188.0/examples/jsm/"}}
   </script>
 </head>
 <body>
@@ -17,13 +17,13 @@
 
     <section id="hud" aria-label="Fight status">
       <div class="fighter-card player-card">
-        <div class="fighter-line"><span id="player-name">GOKU</span><small>PLAYER 1</small></div>
+        <div class="fighter-line"><span id="player-name">GOLDEN FRIEZA</span><small>PLAYER 1</small></div>
         <div class="health-track"><div id="player-health" class="health-fill"></div></div>
         <div class="meter-track"><div id="player-meter" class="meter-fill"></div></div>
       </div>
       <div id="round-clock"><strong id="clock">60</strong><small>ROUND 1</small></div>
       <div class="fighter-card cpu-card">
-        <div class="fighter-line"><small>CPU</small><span id="cpu-name">GOJO SATORU</span></div>
+        <div class="fighter-line"><small>CPU</small><span id="cpu-name">RYOMEN SUKUNA</span></div>
         <div class="health-track"><div id="cpu-health" class="health-fill"></div></div>
         <div class="meter-track"><div id="cpu-meter" class="meter-fill"></div></div>
       </div>
@@ -54,10 +54,10 @@
         <p class="intro">Four worlds collide. Choose your fighter and unleash a signature ultimate.</p>
         <div class="section-heading">CHOOSE YOUR FIGHTER</div>
         <div id="fighter-select" class="fighter-select">
-          <button class="fighter-choice chosen" data-fighter="goku"><span class="portrait goku-portrait">悟</span><b>GOKU</b><small>SAIYAN MARTIAL ARTIST</small><i>KAMEHAMEHA</i></button>
-          <button class="fighter-choice" data-fighter="gojo"><span class="portrait gojo-portrait">無</span><b>GOJO SATORU</b><small>LIMITLESS SORCERER</small><i>HOLLOW PURPLE</i></button>
-          <button class="fighter-choice" data-fighter="naruto"><span class="portrait naruto-portrait">忍</span><b>NARUTO</b><small>HIDDEN LEAF NINJA</small><i>RASENGAN</i></button>
-          <button class="fighter-choice" data-fighter="shinchan"><span class="portrait shinchan-portrait">し</span><b>SHINCHAN</b><small>THE CHAOS KID</small><i>BUTT-SHOCK BLAST</i></button>
+          <button class="fighter-choice chosen" data-fighter="frieza"><span class="portrait frieza-portrait">F</span><b>GOLDEN FRIEZA</b><small>GOLDEN EMPEROR</small><i>DEATH BEAM</i></button>
+          <button class="fighter-choice" data-fighter="doraemon"><span class="portrait doraemon-portrait">ド</span><b>DORAEMON</b><small>FUTURE GADGET CAT</small><i>GADGET BURST</i></button>
+          <button class="fighter-choice" data-fighter="sukuna"><span class="portrait sukuna-portrait">呪</span><b>RYOMEN SUKUNA</b><small>THE KING OF CURSES</small><i>MALEVOLENT SHRINE</i></button>
+          <button class="fighter-choice" data-fighter="kakashi"><span class="portrait kakashi-portrait">忍</span><b>KAKASHI</b><small>COPY NINJA</small><i>CHIDORI</i></button>
         </div>
         <div class="menu-options">
           <label>ARENA
@@ -76,7 +76,8 @@
           </label>
         </div>
         <button id="start-button" class="primary-button">ENTER THE ARENA <span>➜</span></button>
-        <p class="fine-print">Four custom-built 3D anime-inspired fighters · Touch + keyboard</p>
+        <p id="loading-status" class="loading-status" aria-live="polite">3D fighters ready to load</p>
+        <p class="fine-print">Four imported anime 3D fighters · Touch + keyboard</p>
       </div>
     </section>
 
@@ -100,6 +101,7 @@
 
     <button id="pause-button" aria-label="Pause game">Ⅱ</button>
   </main>
+  <script src="https://cdn.jsdelivr.net/npm/assimpjs@0.0.10/dist/assimpjs.js"></script>
   <script type="module" src="./src/game.js"></script>
 </body>
 </html>
