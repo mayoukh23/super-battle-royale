@@ -101,3 +101,21 @@ h2{font-size:38px;line-height:1;margin:13px 0}
 .fighter-choice.chosen{transform:translateY(-3px);border-color:#ffe17a;box-shadow:0 0 0 1px #ffe17a55,0 8px 24px #0005}
 @media(max-width:560px){.menu-card{padding:15px 12px}.fighter-select{gap:6px}.fighter-choice{min-height:119px;padding:7px 2px}.portrait{width:49px;height:49px;border-radius:14px;font-size:22px}.fighter-choice b{font-size:8px}.fighter-choice small{font-size:6px}.fighter-choice i{font-size:6px}}
 @media(orientation:landscape) and (max-height:560px){.menu-card{max-height:96%;padding:12px 20px}.intro{margin:8px 0 12px}.fighter-choice{min-height:100px}.portrait{width:48px;height:48px}.section-heading{margin-bottom:5px}.menu-options{margin:9px 0}}
+
+
+/* Imported fighter roster: distinct accents for the four supplied models. */
+.frieza-portrait{background:radial-gradient(circle at 45% 20%,#fff5a8,#d69b19 48%,#6d287e 100%);color:#20121d;text-shadow:0 1px 1px #fff8}
+.doraemon-portrait{background:radial-gradient(circle at 45% 20%,#c7f5ff,#087bd0 56%,#06416f 100%);color:#fff}
+.sukuna-portrait{background:radial-gradient(circle at 45% 20%,#ffd2d9,#b62949 56%,#32102a 100%);color:#fff}
+.kakashi-portrait{background:radial-gradient(circle at 45% 20%,#eff8ff,#7288a4 56%,#1a2b44 100%);color:#fff}
+.loading-status{min-height:14px;margin:8px 0 0;color:#9fc8e9;font-size:9px;font-weight:800;letter-spacing:.6px;text-align:center}
+.primary-button:disabled{opacity:.62;filter:saturate(.6);cursor:wait;transform:none;box-shadow:0 4px 0 #a95b20}
+.fighter-choice b{font-size:clamp(7px,1.35vw,10px)}
+.fighter-choice small{min-height:18px}
+@media(max-width:560px){
+  .fighter-choice{min-height:123px}
+  .fighter-choice b{font-size:7px;letter-spacing:.1px}
+  .fighter-choice small{font-size:5.8px}
+  .fighter-choice i{font-size:5.5px}
+  .loading-status{font-size:8px}
+}
