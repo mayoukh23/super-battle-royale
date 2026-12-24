@@ -1,111 +1,105 @@
-<!doctype html>
+<!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-  <meta name="theme-color" content="#10172b">
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>Super Battle Royale — Anime Clash</title>
-  <link rel="stylesheet" href="./style.css">
+  <link rel="stylesheet" href="style.css" />
   <script type="importmap">
-    {"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.188.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.188.0/examples/jsm/"}}
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+      }
+    }
   </script>
 </head>
 <body>
-  <main id="game-shell">
-    <div id="stage"></div>
-    <div id="orientation-label">LANDSCAPE ARENA</div>
+  <div id="game-root">
+    <canvas id="game-canvas"></canvas>
 
-    <section id="hud" aria-label="Fight status">
-      <div class="fighter-card player-card">
-        <div class="fighter-line"><span id="player-name">GOLDEN FRIEZA</span><small>PLAYER 1</small></div>
-        <div class="health-track"><div id="player-health" class="health-fill"></div></div>
-        <div class="meter-track"><div id="player-meter" class="meter-fill"></div></div>
-      </div>
-      <div id="round-clock"><strong id="clock">60</strong><small>ROUND 1</small></div>
-      <div class="fighter-card cpu-card">
-        <div class="fighter-line"><small>CPU</small><span id="cpu-name">RYOMEN SUKUNA</span></div>
-        <div class="health-track"><div id="cpu-health" class="health-fill"></div></div>
-        <div class="meter-track"><div id="cpu-meter" class="meter-fill"></div></div>
-      </div>
-    </section>
-
-    <div id="combo-callout"></div>
-    <div id="center-message"></div>
-
-    <section id="mobile-controls" aria-label="Touch controls">
-      <div id="joystick-zone" class="joystick-zone">
-        <div class="stick-ring"><div id="stick-knob" class="stick-knob"></div></div>
-        <span class="control-caption">MOVE · JUMP · BLOCK</span>
-      </div>
-      <div id="action-controls">
-        <button class="action-button punch" data-action="punch"><b>拳</b><span>PUNCH</span></button>
-        <button class="action-button kick" data-action="kick"><b>脚</b><span>KICK</span></button>
-        <button class="action-button grab" data-action="grab"><b>抓</b><span>GRAB</span></button>
-        <button class="action-button super" data-action="super"><b>爆</b><span>SUPER</span></button>
-      </div>
-    </section>
-
-    <div id="keyboard-hint">A / D MOVE · W JUMP · S CROUCH · HOLD BACK TO BLOCK · J PUNCH · K KICK · I GRAB · L SUPER</div>
-
-    <section id="menu" class="overlay">
-      <div class="menu-card">
-        <div class="eyebrow">ANIME MULTIVERSE CLASH</div>
-        <h1>SUPER <em>BATTLE</em><br>ROYALE</h1>
-        <p class="intro">Eight fighters collide. Choose your champion and unleash a signature ultimate.</p>
-        <div class="section-heading">CHOOSE YOUR FIGHTER</div>
-        <div id="fighter-select" class="fighter-select">
-          <button class="fighter-choice chosen" data-fighter="goku"><span class="portrait">悟</span><b>GOKU</b><small>SAIYAN WARRIOR</small><i>KAMEHAMEHA</i></button>
-          <button class="fighter-choice" data-fighter="gojo"><span class="portrait">五</span><b>GOJO SATORU</b><small>STRONGEST SORCERER</small><i>HOLLOW PURPLE</i></button>
-          <button class="fighter-choice" data-fighter="naruto"><span class="portrait">忍</span><b>NARUTO</b><small>HIDDEN LEAF HERO</small><i>RASENGAN</i></button>
-          <button class="fighter-choice" data-fighter="shinchan"><span class="portrait">し</span><b>SHINCHAN</b><small>CHAOS KID</small><i>BUTT DANCE BLAST</i></button>
-          <button class="fighter-choice" data-fighter="frieza"><span class="portrait">F</span><b>GOLDEN FRIEZA</b><small>GOLDEN EMPEROR</small><i>DEATH BEAM</i></button>
-          <button class="fighter-choice" data-fighter="doraemon"><span class="portrait">ド</span><b>DORAEMON</b><small>FUTURE GADGET CAT</small><i>GADGET BURST</i></button>
-          <button class="fighter-choice" data-fighter="sukuna"><span class="portrait">呪</span><b>RYOMEN SUKUNA</b><small>KING OF CURSES</small><i>MALEVOLENT SHRINE</i></button>
-          <button class="fighter-choice" data-fighter="kakashi"><span class="portrait">忍</span><b>KAKASHI</b><small>COPY NINJA</small><i>CHIDORI</i></button>
+    <!-- HUD -->
+    <div id="hud" class="hidden">
+      <div class="hud-top">
+        <div class="fighter-hud left">
+          <div class="hud-name" id="p1-name">GOKU</div>
+          <div class="bar-wrap hp"><div class="bar-fill" id="p1-hp"></div></div>
+          <div class="bar-wrap guard"><div class="bar-fill" id="p1-guard"></div></div>
+          <div class="bar-wrap super"><div class="bar-fill" id="p1-super"></div></div>
         </div>
-        <div class="menu-options">
-          <label>ARENA
-            <select id="arena-choice">
-              <option value="sky">SKY DOJO</option>
-              <option value="neon">NEON DISTRICT</option>
-              <option value="ember">EMBER SHRINE</option>
-            </select>
-          </label>
-          <label>CPU
-            <select id="difficulty-choice">
-              <option value="easy">EASY</option>
-              <option value="normal" selected>NORMAL</option>
-              <option value="hard">HARD</option>
-            </select>
-          </label>
+
+        <div class="round-box">
+          <div id="round-timer">99</div>
+          <div id="round-label">ROUND 1</div>
+          <div id="difficulty-badge">HARD AI</div>
         </div>
-        <button id="start-button" class="primary-button">ENTER THE ARENA <span>➜</span></button>
-        <p id="loading-status" class="loading-status" aria-live="polite">3D fighters ready to load</p>
-        <p class="fine-print">Eight playable 3D fighters · Touch + keyboard</p>
-      </div>
-    </section>
 
-    <section id="pause-panel" class="overlay hidden">
-      <div class="menu-card small-card">
-        <div class="eyebrow">TAKE A BREATHER</div><h2>PAUSED</h2>
-        <button id="resume-button" class="primary-button">RESUME FIGHT</button>
-        <button id="restart-button" class="secondary-button">RESTART MATCH</button>
-        <button id="menu-button" class="secondary-button">CHARACTER SELECT</button>
+        <div class="fighter-hud right">
+          <div class="hud-name" id="p2-name">GOJO</div>
+          <div class="bar-wrap hp"><div class="bar-fill" id="p2-hp"></div></div>
+          <div class="bar-wrap guard"><div class="bar-fill" id="p2-guard"></div></div>
+          <div class="bar-wrap super"><div class="bar-fill" id="p2-super"></div></div>
+        </div>
       </div>
-    </section>
 
-    <section id="result-panel" class="overlay hidden">
-      <div class="menu-card small-card">
-        <div class="eyebrow">MATCH COMPLETE</div><h2 id="result-title">VICTORY!</h2>
-        <p id="result-copy">The arena remembers your name.</p>
-        <button id="rematch-button" class="primary-button">REMATCH</button>
-        <button id="result-menu-button" class="secondary-button">CHARACTER SELECT</button>
+      <div id="combo-banner" class="hidden">0 HIT</div>
+      <div id="center-banner" class="hidden">FIGHT!</div>
+
+      <!-- Mobile Touch Controls -->
+      <div id="touch-controls">
+        <div id="joystick-zone">
+          <div id="joystick-base">
+            <div id="joystick-stick"></div>
+          </div>
+        </div>
+
+        <div id="action-pad">
+          <button class="act-btn" data-action="block">BLK</button>
+          <button class="act-btn" data-action="grab">GRB</button>
+          <button class="act-btn" data-action="punch">PNC</button>
+          <button class="act-btn" data-action="kick">KCK</button>
+          <button class="act-btn super-btn" data-action="super">ULT</button>
+        </div>
       </div>
-    </section>
 
-    <button id="pause-button" aria-label="Pause game">Ⅱ</button>
-  </main>
-  <script src="https://cdn.jsdelivr.net/npm/assimpjs@0.0.10/dist/assimpjs.js"></script>
-  <script type="module" src="./game.js"></script>
+      <button id="pause-btn" title="Pause (Esc)">II</button>
+    </div>
+
+    <!-- Character Select Overlay -->
+    <div id="select-screen" class="overlay">
+      <div class="panel">
+        <h1>SUPER BATTLE ROYALE</h1>
+        <p class="subtitle">Anime Clash — Choose Your Fighter</p>
+
+        <div id="char-grid" class="char-grid"></div>
+
+        <div class="difficulty-row">
+          <span>AI Difficulty:</span>
+          <button class="diff-btn" data-diff="normal">Normal</button>
+          <button class="diff-btn active" data-diff="hard">Hard</button>
+          <button class="diff-btn" data-diff="extreme">Extreme</button>
+        </div>
+
+        <button id="start-btn" class="primary-btn">START CLASH</button>
+        <p class="controls-hint">
+          PC: A/D or Arrows Move · W Jump · S Crouch · J Punch · K Kick · I Grab · L Super · Space Block · Esc Pause
+        </p>
+      </div>
+    </div>
+
+    <!-- Pause / Game Over Overlay -->
+    <div id="end-screen" class="overlay hidden">
+      <div class="panel">
+        <h2 id="end-title">K.O.!</h2>
+        <p id="end-subtitle"></p>
+        <div class="btn-row">
+          <button id="rematch-btn" class="primary-btn">REMATCH</button>
+          <button id="menu-btn" class="secondary-btn">CHARACTER SELECT</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="src/game.js"></script>
 </body>
 </html>
