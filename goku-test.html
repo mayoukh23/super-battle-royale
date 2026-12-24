@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Goku Model Test</title>
+<style>
+body {
+  margin: 0;
+  overflow: hidden;
+  background: #111827;
+  color: white;
+  font-family: Arial;
+}
+#info {
+  position: fixed;
+  top: 12px;
+  left: 12px;
+  z-index: 2;
+  background: #0009;
+  padding: 12px;
+  border-radius: 10px;
+}
+canvas { display:block; }
+</style>
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+    "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+  }
+}
+</script>
+</head>
+<body>
+<div id="info">Loading Goku model...</div>
+<script type="module">
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x18213b);
+
+const camera = new THREE.PerspectiveCamera(
+  45, innerWidth / innerHeight, 0.1, 100
+);
+camera.position.set(0, 2.2, 7);
+
+const renderer = new THREE.WebGLRenderer({antialias:true});
+renderer.setSize(innerWidth, innerHeight);
+renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5));
+document.body.appendChild(renderer.domElement);
+
+scene.add(new THREE.HemisphereLight(0xffffff, 0x445577, 2));
+
+const light = new THREE.DirectionalLight(0xffffff, 3);
+light.position.set(4, 8, 6);
+scene.add(light);
+
+const floor = new THREE.GridHelper(10, 10, 0x667799, 0x334466);
+floor.position.y = 0;
+scene.add(floor);
+
+const loader = new GLTFLoader();
+
+loader.load(
+  './assets/goku_prototype.glb',
+  (gltf) => {
+    const model = gltf.scene;
+    scene.add(model);
+
+    const box = new THREE.Box3().setFromObject(model);
+    const size = box.getSize(new THREE.Vector3());
+    const center = box.getCenter(new THREE.Vector3());
+
+    model.position.x -= center.x;
+    model.position.z -= center.z;
+    model.position.y -= box.min.y;
+
+    const maxDim = Math.max(size.x, size.y, size.z);
+    model.scale.setScalar(2.8 / maxDim);
+
+    document.getElementById('info').textContent =
+      'Goku model loaded! Drag to inspect by rotating your phone or camera view.';
+    window.gokuModel = model;
+  },
+  undefined,
+  (error) => {
+    console.error(error);
+    document.getElementById('info').textContent =
+      'Model failed to load. Check the GLB file path.';
+  }
+);
+
+function animate() {
+  requestAnimationFrame(animate);
+  if (window.gokuModel) window.gokuModel.rotation.y += 0.003;
+  renderer.render(scene, camera);
+}
+animate();
+
+window.addEventListener('resize', () => {
+  camera.aspect = innerWidth / innerHeight;
+  camera.updateProjectionMatrix();
+  renderer.setSize(innerWidth, innerHeight);
+});
+</script>
+</body>
+</html>
