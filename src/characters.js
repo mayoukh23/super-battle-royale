@@ -59,9 +59,8 @@ export const ROSTER = [
   },
 ];
 
-// Crisp 3-band anime cel-shading gradient map
 function makeToonGradient() {
-  const data = new Uint8Array([92, 92, 92, 255, 178, 178, 178, 255, 255, 255, 255, 255]);
+  const data = new Uint8Array([88, 88, 88, 255, 176, 176, 176, 255, 255, 255, 255, 255]);
   const tex = new THREE.DataTexture(data, 3, 1, THREE.RGBAFormat);
   tex.minFilter = THREE.NearestFilter;
   tex.magFilter = THREE.NearestFilter;
@@ -95,194 +94,212 @@ function addOutlined(parent, geometry, material, outlineScale = 1.055) {
   return mesh;
 }
 
-function makeFaceTexture(id, skinHex, hairHex) {
-  const c = document.createElement('canvas');
-  c.width = 256;
-  c.height = 256;
-  const ctx = c.getContext('2d');
+// 3D sculpted anime face facing +X (matching character forward direction)
+function build3DFace(headPivot, def, isSmall) {
+  const faceGroup = new THREE.Group();
+  const r = isSmall ? 0.36 : 0.31;
+  faceGroup.position.set(r * 0.86, 0, 0);
+  headPivot.add(faceGroup);
 
-  ctx.fillStyle = skinHex;
-  ctx.fillRect(0, 0, 256, 256);
+  if (def.id === 'gojo') {
+    // Sleek 3D black blindfold wrapping front of head
+    const blindfold = addOutlined(
+      headPivot,
+      new THREE.CylinderGeometry(r * 1.04, r * 1.02, 0.17, 20, 1, false, -Math.PI * 0.32, Math.PI * 0.64),
+      toonMat('#070a12'),
+      1.04
+    );
+    blindfold.position.set(0.02, 0.04, 0);
+    blindfold.rotation.y = Math.PI * 0.5;
 
-  if (id === 'gojo') {
-    // Sleek black blindfold with subtle cyan sheen
-    ctx.fillStyle = '#070a12';
-    ctx.fillRect(18, 92, 220, 52);
-    ctx.fillStyle = '#38bdf8';
-    ctx.globalAlpha = 0.28;
-    ctx.fillRect(30, 108, 196, 12);
-    ctx.globalAlpha = 1;
+    const sheen = new THREE.Mesh(
+      new THREE.BoxGeometry(0.04, 0.03, r * 0.9),
+      new THREE.MeshBasicMaterial({ color: '#38bdf8', transparent: true, opacity: 0.45 })
+    );
+    sheen.position.set(r * 1.02, 0.06, 0);
+    headPivot.add(sheen);
   } else {
-    // Expressive anime eyes
-    for (const ex of [82, 174]) {
-      ctx.fillStyle = '#ffffff';
-      ctx.beginPath();
-      ctx.ellipse(ex, 122, 22, 24, 0, 0, Math.PI * 2);
-      ctx.fill();
+    const whiteMat = new THREE.MeshBasicMaterial({ color: '#ffffff' });
+    const irisColor = def.id === 'naruto' ? '#2563eb' : '#0f172a';
+    const irisMat = new THREE.MeshBasicMaterial({ color: irisColor });
+    const pupilMat = new THREE.MeshBasicMaterial({ color: '#05070e' });
+    const browMat = new THREE.MeshBasicMaterial({ color: def.id === 'shinchan' ? '#05070e' : def.hair });
 
-      ctx.fillStyle = id === 'naruto' ? '#2563eb' : '#0f172a';
-      ctx.beginPath();
-      ctx.ellipse(ex, 124, 13, 17, 0, 0, Math.PI * 2);
-      ctx.fill();
+    const eyeY = isSmall ? 0.02 : 0.03;
+    const eyeSpread = isSmall ? 0.13 : 0.115;
 
-      ctx.fillStyle = '#09090b';
-      ctx.beginPath();
-      ctx.arc(ex, 125, 7, 0, Math.PI * 2);
-      ctx.fill();
+    for (const side of [-1, 1]) {
+      const eye = new THREE.Group();
+      eye.position.set(0.02, eyeY, side * eyeSpread);
 
-      ctx.fillStyle = '#ffffff';
-      ctx.beginPath();
-      ctx.arc(ex - 5, 114, 5, 0, Math.PI * 2);
-      ctx.fill();
+      const sclera = new THREE.Mesh(new THREE.SphereGeometry(isSmall ? 0.072 : 0.06, 12, 10), whiteMat);
+      sclera.scale.set(0.35, 1.05, 0.95);
+      eye.add(sclera);
+
+      const iris = new THREE.Mesh(new THREE.SphereGeometry(isSmall ? 0.045 : 0.04, 10, 8), irisMat);
+      iris.scale.set(0.35, 1.05, 0.92);
+      iris.position.set(0.022, -0.005, 0);
+      eye.add(iris);
+
+      const pupil = new THREE.Mesh(new THREE.SphereGeometry(0.022, 8, 8), pupilMat);
+      pupil.scale.set(0.35, 1, 1);
+      pupil.position.set(0.034, -0.005, 0);
+      eye.add(pupil);
+
+      const shine = new THREE.Mesh(new THREE.SphereGeometry(0.015, 6, 6), whiteMat);
+      shine.position.set(0.04, 0.022, side * -0.012);
+      eye.add(shine);
+
+      // Eyebrow (signature extra-thick angled brows for Shinchan)
+      const brow = new THREE.Mesh(
+        new THREE.BoxGeometry(0.045, def.id === 'shinchan' ? 0.075 : 0.032, isSmall ? 0.15 : 0.12),
+        browMat
+      );
+      brow.position.set(0.028, def.id === 'shinchan' ? 0.125 : 0.092, side * 0.005);
+      brow.rotation.x = side * (def.id === 'shinchan' ? -0.34 : -0.16);
+      eye.add(brow);
+
+      faceGroup.add(eye);
     }
-  }
 
-  // Naruto whiskers
-  if (id === 'naruto') {
-    ctx.strokeStyle = '#9a3412';
-    ctx.lineWidth = 4;
-    for (const s of [-1, 1]) {
-      for (const oy of [-8, 2, 12]) {
-        ctx.beginPath();
-        ctx.moveTo(128 + s * 38, 146 + oy);
-        ctx.lineTo(128 + s * 74, 148 + oy + (oy === -8 ? -2 : 2));
-        ctx.stroke();
+    // Naruto cheek whiskers
+    if (def.id === 'naruto') {
+      const whiskMat = new THREE.MeshBasicMaterial({ color: '#7c2d12' });
+      for (const side of [-1, 1]) {
+        for (const oy of [-0.04, -0.01, 0.02]) {
+          const w = new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.01, 0.09), whiskMat);
+          w.position.set(0.01, oy - 0.02, side * 0.19);
+          w.rotation.x = side * (oy * 2.2);
+          faceGroup.add(w);
+        }
       }
     }
   }
 
-  // Eyebrows (extra thick for Shinchan)
-  ctx.strokeStyle = id === 'shinchan' ? '#09090b' : hairHex;
-  ctx.lineWidth = id === 'shinchan' ? 20 : 9;
-  ctx.lineCap = 'round';
-  ctx.beginPath();
-  ctx.moveTo(52, id === 'shinchan' ? 88 : 94);
-  ctx.lineTo(112, id === 'shinchan' ? 76 : 100);
-  ctx.moveTo(204, id === 'shinchan' ? 88 : 94);
-  ctx.lineTo(144, id === 'shinchan' ? 76 : 100);
-  ctx.stroke();
-
-  // Confident smirk / grin
-  ctx.strokeStyle = '#7c2d12';
-  ctx.lineWidth = 6;
-  ctx.beginPath();
-  if (id === 'shinchan') {
-    ctx.arc(128, 174, 24, 0.08 * Math.PI, 0.92 * Math.PI);
-  } else {
-    ctx.moveTo(104, 174);
-    ctx.quadraticCurveTo(132, 186, 158, 170);
-  }
-  ctx.stroke();
-
-  const tex = new THREE.CanvasTexture(c);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  return tex;
+  // Mouth / confident smirk
+  const mouth = new THREE.Mesh(
+    new THREE.BoxGeometry(0.03, isSmall ? 0.035 : 0.024, isSmall ? 0.11 : 0.09),
+    new THREE.MeshBasicMaterial({ color: '#7c2d12' })
+  );
+  mouth.position.set(0.025, isSmall ? -0.12 : -0.1, 0);
+  if (def.id !== 'shinchan') mouth.rotation.x = -0.1;
+  faceGroup.add(mouth);
 }
 
 export function buildCharacterRig(def) {
   const root = new THREE.Group();
   const isSmall = def.id === 'shinchan';
-  const scale = isSmall ? 0.8 : 1.04;
+  const scale = isSmall ? 0.84 : 1.04;
 
   const bodyPivot = new THREE.Group();
   bodyPivot.scale.setScalar(scale);
   root.add(bodyPivot);
 
-  // Torso
-  const torso = addOutlined(bodyPivot, new THREE.CapsuleGeometry(0.34, 0.48, 8, 14), toonMat(def.primary));
-  torso.position.y = 1.24;
+  // Tapered anime torso (broader shoulders, narrower waist)
+  const torso = addOutlined(bodyPivot, new THREE.CylinderGeometry(isSmall ? 0.28 : 0.34, isSmall ? 0.26 : 0.24, 0.72, 14), toonMat(def.primary));
+  torso.position.y = 1.28;
+
+  // Pelvis / shorts / waist
+  const pelvis = addOutlined(bodyPivot, new THREE.CylinderGeometry(isSmall ? 0.27 : 0.26, isSmall ? 0.29 : 0.29, 0.26, 14), toonMat(def.secondary));
+  pelvis.position.y = 0.84;
 
   // Belt / sash
-  const belt = addOutlined(bodyPivot, new THREE.CylinderGeometry(0.37, 0.39, 0.16, 16), toonMat(def.secondary));
-  belt.position.y = 0.92;
+  const belt = addOutlined(bodyPivot, new THREE.CylinderGeometry(isSmall ? 0.29 : 0.28, isSmall ? 0.29 : 0.28, 0.11, 16), toonMat(def.id === 'goku' ? '#1d4ed8' : def.secondary));
+  belt.position.y = 0.96;
 
-  // Optional trailing sash / cloth tails for dynamic motion
+  // Flowing sash / cloth tails
   const sashPivot = new THREE.Group();
-  sashPivot.position.set(-0.28, 0.92, 0);
+  sashPivot.position.set(-0.24, 0.94, 0);
   bodyPivot.add(sashPivot);
 
   if (def.id === 'goku') {
-    const undershirt = addOutlined(bodyPivot, new THREE.CylinderGeometry(0.28, 0.33, 0.24, 12), toonMat('#1d4ed8'));
+    const undershirt = addOutlined(bodyPivot, new THREE.CylinderGeometry(0.24, 0.28, 0.2, 12), toonMat('#1d4ed8'));
     undershirt.position.y = 1.56;
-    const tail1 = addOutlined(sashPivot, new THREE.BoxGeometry(0.12, 0.46, 0.08), toonMat('#1d4ed8'));
-    tail1.position.set(-0.08, -0.22, 0.1);
-    const tail2 = addOutlined(sashPivot, new THREE.BoxGeometry(0.12, 0.4, 0.08), toonMat('#1d4ed8'));
-    tail2.position.set(-0.1, -0.18, -0.1);
+    const tail1 = addOutlined(sashPivot, new THREE.BoxGeometry(0.11, 0.44, 0.08), toonMat('#1d4ed8'));
+    tail1.position.set(-0.08, -0.2, 0.09);
+    const tail2 = addOutlined(sashPivot, new THREE.BoxGeometry(0.11, 0.38, 0.08), toonMat('#1d4ed8'));
+    tail2.position.set(-0.1, -0.16, -0.09);
   } else if (def.id === 'gojo') {
-    const collar = addOutlined(bodyPivot, new THREE.CylinderGeometry(0.27, 0.36, 0.26, 14), toonMat('#0f172a'));
+    const collar = addOutlined(bodyPivot, new THREE.CylinderGeometry(0.25, 0.33, 0.24, 14), toonMat('#0f172a'));
     collar.position.y = 1.62;
-    const scarf = addOutlined(sashPivot, new THREE.BoxGeometry(0.14, 0.5, 0.1), toonMat('#1e293b'));
+    const scarf = addOutlined(sashPivot, new THREE.BoxGeometry(0.12, 0.48, 0.1), toonMat('#1e293b'));
     scarf.position.set(-0.06, -0.22, 0);
   } else if (def.id === 'naruto') {
-    const jacketTrim = addOutlined(bodyPivot, new THREE.CylinderGeometry(0.35, 0.36, 0.22, 14), toonMat('#0f172a'));
+    const jacketTrim = addOutlined(bodyPivot, new THREE.CylinderGeometry(0.32, 0.33, 0.2, 14), toonMat('#0f172a'));
     jacketTrim.position.y = 1.52;
-    const tail = addOutlined(sashPivot, new THREE.BoxGeometry(0.1, 0.52, 0.16), toonMat('#1d4ed8'));
+    const tail = addOutlined(sashPivot, new THREE.BoxGeometry(0.09, 0.5, 0.15), toonMat('#1d4ed8'));
     tail.position.set(-0.08, 0.65, 0);
   }
 
-  // Head + anime canvas face
+  // Head + 3D anime face
   const headPivot = new THREE.Group();
-  headPivot.position.y = 1.92;
+  headPivot.position.y = isSmall ? 1.94 : 1.96;
   bodyPivot.add(headPivot);
 
-  const faceTex = makeFaceTexture(def.id, def.skin, def.hair);
-  const headMat = new THREE.MeshToonMaterial({ map: faceTex, gradientMap: TOON_GRADIENT });
-  const head = addOutlined(headPivot, new THREE.SphereGeometry(isSmall ? 0.37 : 0.32, 22, 18), headMat, 1.05);
-  head.rotation.y = -Math.PI * 0.5;
+  const headRadius = isSmall ? 0.36 : 0.31;
+  addOutlined(headPivot, new THREE.SphereGeometry(headRadius, 22, 18), toonMat(def.skin), 1.045);
+  build3DFace(headPivot, def, isSmall);
 
-  // Sculpted character hair
+  // Sculpted layered anime hair
   if (def.id === 'goku') {
-    const crown = addOutlined(headPivot, new THREE.SphereGeometry(0.33, 14, 12, 0, Math.PI * 2, 0, Math.PI * 0.55), toonMat(def.hair));
+    const crown = addOutlined(headPivot, new THREE.SphereGeometry(0.325, 16, 12, 0, Math.PI * 2, 0, Math.PI * 0.52), toonMat(def.hair));
     crown.position.y = 0.04;
     for (let i = 0; i < 10; i++) {
       const a = (i / 10) * Math.PI * 2;
-      const spike = addOutlined(headPivot, new THREE.ConeGeometry(0.13, 0.52, 6), toonMat(def.hair));
-      spike.position.set(Math.cos(a) * 0.22, 0.26, Math.sin(a) * 0.19);
+      const spike = addOutlined(headPivot, new THREE.ConeGeometry(0.125, 0.5, 6), toonMat(def.hair));
+      spike.position.set(Math.cos(a) * 0.21, 0.24, Math.sin(a) * 0.18);
       spike.rotation.z = -Math.cos(a) * 0.78;
       spike.rotation.x = Math.sin(a) * 0.52;
     }
   } else if (def.id === 'gojo') {
-    const hair = addOutlined(headPivot, new THREE.SphereGeometry(0.35, 16, 12, 0, Math.PI * 2, 0, Math.PI * 0.58), toonMat(def.hair));
-    hair.position.y = 0.06;
+    const hair = addOutlined(headPivot, new THREE.SphereGeometry(0.34, 16, 12, 0, Math.PI * 2, 0, Math.PI * 0.56), toonMat(def.hair));
+    hair.position.y = 0.05;
     for (let i = 0; i < 9; i++) {
       const a = (i / 9) * Math.PI * 2;
-      const spike = addOutlined(headPivot, new THREE.ConeGeometry(0.11, 0.36, 6), toonMat(def.hair));
-      spike.position.set(Math.cos(a) * 0.2, 0.3, Math.sin(a) * 0.17);
+      const spike = addOutlined(headPivot, new THREE.ConeGeometry(0.1, 0.36, 6), toonMat(def.hair));
+      spike.position.set(Math.cos(a) * 0.19, 0.29, Math.sin(a) * 0.16);
       spike.rotation.z = -Math.cos(a) * 0.42;
       spike.rotation.x = Math.sin(a) * 0.35;
     }
   } else if (def.id === 'naruto') {
-    const cap = addOutlined(headPivot, new THREE.SphereGeometry(0.34, 14, 12, 0, Math.PI * 2, 0, Math.PI * 0.52), toonMat(def.hair));
-    cap.position.y = 0.06;
+    const cap = addOutlined(headPivot, new THREE.SphereGeometry(0.33, 14, 12, 0, Math.PI * 2, 0, Math.PI * 0.5), toonMat(def.hair));
+    cap.position.y = 0.05;
     for (let i = 0; i < 8; i++) {
       const a = (i / 8) * Math.PI * 2;
-      const spike = addOutlined(headPivot, new THREE.ConeGeometry(0.12, 0.38, 6), toonMat(def.hair));
-      spike.position.set(Math.cos(a) * 0.22, 0.26, Math.sin(a) * 0.18);
+      const spike = addOutlined(headPivot, new THREE.ConeGeometry(0.115, 0.38, 6), toonMat(def.hair));
+      spike.position.set(Math.cos(a) * 0.21, 0.25, Math.sin(a) * 0.17);
       spike.rotation.z = -Math.cos(a) * 0.58;
       spike.rotation.x = Math.sin(a) * 0.45;
     }
-    const band = addOutlined(headPivot, new THREE.CylinderGeometry(0.338, 0.338, 0.11, 18), toonMat('#1d4ed8'));
+    const band = addOutlined(headPivot, new THREE.CylinderGeometry(0.33, 0.33, 0.1, 18), toonMat('#1d4ed8'));
     band.position.y = 0.12;
-    const plate = addOutlined(headPivot, new THREE.BoxGeometry(0.1, 0.09, 0.24), toonMat('#cbd5e1', '#94a3b8', 0.2));
+    const plate = addOutlined(headPivot, new THREE.BoxGeometry(0.09, 0.08, 0.22), toonMat('#cbd5e1', '#94a3b8', 0.2));
     plate.position.set(0.28, 0.12, 0);
   } else {
-    const cap = addOutlined(headPivot, new THREE.SphereGeometry(0.38, 16, 12, 0, Math.PI * 2, 0, Math.PI * 0.46), toonMat(def.hair));
-    cap.position.y = 0.06;
+    const cap = addOutlined(headPivot, new THREE.SphereGeometry(0.375, 18, 12, 0, Math.PI * 2, 0, Math.PI * 0.48), toonMat(def.hair));
+    cap.position.y = 0.05;
   }
 
-  // Articulated arms (upper + forearm + fist)
+  // Articulated arms with shoulder cuffs, wristbands, and fists
   const makeArm = (side) => {
     const pivot = new THREE.Group();
-    pivot.position.set(0, 1.62, side * 0.44);
-    const upper = addOutlined(pivot, new THREE.CapsuleGeometry(0.1, 0.26, 6, 10), toonMat(def.primary));
-    upper.position.y = -0.22;
+    pivot.position.set(0, 1.56, side * (isSmall ? 0.35 : 0.42));
+
+    const shoulder = addOutlined(pivot, new THREE.SphereGeometry(isSmall ? 0.11 : 0.13, 12, 10), toonMat(def.primary));
+    shoulder.position.y = -0.02;
+
+    const upper = addOutlined(pivot, new THREE.CylinderGeometry(0.095, 0.085, 0.34, 10), toonMat(def.primary));
+    upper.position.y = -0.18;
 
     const forearm = new THREE.Group();
-    forearm.position.y = -0.44;
-    const lower = addOutlined(forearm, new THREE.CapsuleGeometry(0.09, 0.24, 6, 10), toonMat(def.skin));
-    lower.position.y = -0.18;
-    const bandColor = def.id === 'goku' ? '#1d4ed8' : def.accent;
-    const fist = addOutlined(forearm, new THREE.SphereGeometry(0.125, 10, 10), toonMat(bandColor, def.aura, 0.15));
+    forearm.position.y = -0.36;
+    const lower = addOutlined(forearm, new THREE.CylinderGeometry(0.082, 0.075, 0.3, 10), toonMat(def.skin));
+    lower.position.y = -0.15;
+
+    const cuff = addOutlined(forearm, new THREE.CylinderGeometry(0.095, 0.095, 0.1, 10), toonMat(def.id === 'goku' ? '#1d4ed8' : def.accent));
+    cuff.position.y = -0.26;
+
+    const fist = addOutlined(forearm, new THREE.SphereGeometry(0.11, 10, 10), toonMat(def.skin));
     fist.position.y = -0.34;
     pivot.add(forearm);
     return { pivot, forearm, fist };
@@ -292,20 +309,19 @@ export function buildCharacterRig(def) {
   const armR = makeArm(1);
   bodyPivot.add(armL.pivot, armR.pivot);
 
-  // Articulated legs (thigh + shin + boot)
+  // Articulated legs with boots
   const makeLeg = (side) => {
     const pivot = new THREE.Group();
-    pivot.position.set(0, 0.86, side * 0.2);
-    const thigh = addOutlined(pivot, new THREE.CapsuleGeometry(0.13, 0.28, 6, 10), toonMat(def.secondary));
-    thigh.position.y = -0.24;
+    pivot.position.set(0, 0.8, side * 0.17);
+    const thigh = addOutlined(pivot, new THREE.CylinderGeometry(0.125, 0.105, 0.38, 10), toonMat(def.secondary));
+    thigh.position.y = -0.2;
 
     const shin = new THREE.Group();
-    shin.position.y = -0.48;
-    const lower = addOutlined(shin, new THREE.CapsuleGeometry(0.11, 0.26, 6, 10), toonMat(def.secondary));
-    lower.position.y = -0.2;
-    const boot = addOutlined(shin, new THREE.BoxGeometry(0.28, 0.16, 0.22), toonMat(def.accent));
-    boot.position.set(0.05, -0.36, 0);
-    shin.add(boot);
+    shin.position.y = -0.4;
+    const lower = addOutlined(shin, new THREE.CylinderGeometry(0.1, 0.09, 0.34, 10), toonMat(def.id === 'shinchan' ? def.skin : def.secondary));
+    lower.position.y = -0.17;
+    const boot = addOutlined(shin, new THREE.BoxGeometry(0.27, 0.15, 0.2), toonMat(def.id === 'goku' ? '#1d4ed8' : def.accent));
+    boot.position.set(0.05, -0.34, 0);
     pivot.add(shin);
     return { pivot, shin };
   };
@@ -331,7 +347,7 @@ export function buildCharacterRig(def) {
   shadowDisc.position.y = 0.03;
   root.add(shadowDisc);
 
-  // Aura ring + energy pillar
+  // Aura ring
   const aura = new THREE.Mesh(
     new THREE.RingGeometry(0.56, 0.96, 32),
     new THREE.MeshBasicMaterial({ color: def.aura, side: THREE.DoubleSide, transparent: true, opacity: 0 })
@@ -363,10 +379,7 @@ export function animateRig(rig, state, time, stateTime, vx, vy, y) {
   legR.pivot.rotation.set(0, 0, 0);
   legR.shin.rotation.set(0, 0, 0);
 
-  // Cloth sash reacts to velocity
   sashPivot.rotation.z = Math.min(0.65, Math.max(-0.65, vx * 0.06)) + Math.sin(time * 9) * 0.08;
-
-  // Ground shadow scales with height
   shadowDisc.position.y = -y + 0.03;
   shadowDisc.scale.setScalar(Math.max(0.35, 1 - y * 0.16));
 
