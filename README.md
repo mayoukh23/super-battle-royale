@@ -1,33 +1,24 @@
-# Super Battle Royale — v1.0 rebuild
+# Super Battle Royale — Anime Clash upgrade
 
-A browser-based 3D fighting prototype built with Three.js.
+A mobile/desktop browser fighting game built with Three.js. This rebuild adds four custom procedural 3D character models with signature silhouettes, costumes, facial details and character-specific ultimate effects.
 
-## Run locally
-Open `index.html` from a static web server. Three.js is loaded from jsDelivr, so an internet connection is required.
+## Project structure
+- `index.html` — game interface and character select
+- `style.css` — responsive portrait/landscape layout and touch controls
+- `src/game.js` — Three.js scene, fighters, combat and animation
+- `backup/` — untouched copies of the previously uploaded v1 files
 
-## GitHub Pages
-1. Keep a backup of your current working `index.html` before replacing it.
-2. Upload `index.html`, `style.css`, and the `src/` folder to the repository root.
-3. In Settings → Pages, deploy from `main` and `/(root)`.
+## Run / publish
+Upload the contents of this ZIP to the root of your GitHub Pages repository. Keep the `src` folder intact. Enable Pages from `main` / root. Open `index.html` through GitHub Pages (not by opening the file directly) because Three.js is imported as an ES module. Internet is required for the Three.js CDN.
 
 ## Controls
-### Mobile
-- Left virtual joystick: move left/right.
-- Push up: jump.
-- Push down: crouch.
-- Hold away from the opponent: block.
-- Right-side buttons: Punch, Kick, Grab, Super.
+Mobile: left virtual joystick to move, push up to jump, push down to crouch; right-side buttons for punch, kick, grab and super.
+Keyboard: A/D or arrows move, W/up jump, S/down crouch, J punch, K kick, I grab, L super, Space block, Escape pause.
 
-### Keyboard
-- A/D or Left/Right: move.
-- W/Up: jump.
-- S/Down: crouch.
-- Hold away from the opponent or Space: block.
-- J: punch, K: kick, I: grab, L: super.
+## Fighters
+- Goku — Kamehameha-style energy ultimate
+- Gojo Satoru — Hollow Purple-style energy ultimate
+- Naruto — Rasengan-style energy ultimate
+- Shinchan — comedic shockwave-style ultimate
 
-Super requires a full meter. Fill it by landing hits.
-
-## Notes
-- Portrait and landscape layouts adapt automatically on resize/orientation change.
-- Four original fighter archetypes and three selectable arenas.
-- This is an original prototype, not a copy of any other game's source, artwork, characters, or branding.
+The character meshes are procedural Three.js geometry rather than downloaded GLB models. This keeps the prototype self-contained and avoids model licensing/download dependencies, but they are stylized game-ready prototypes rather than studio-grade scanned or hand-sculpted assets.
